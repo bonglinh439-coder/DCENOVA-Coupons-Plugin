@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.14.9 | 01/12/2026 | LINK ẢNH LOGO chỉ nhận link https, ghi chú chữ trong ô được bỏ qua. Không đổi phần đo |
 | 2.14.8 | 01/12/2026 | Cột LINK ẢNH LOGO trong Sheet: logo (hoặc ảnh sản phẩm) cho hãng chặn máy đọc. Không đổi phần đo |
 | 2.14.7 | 01/12/2026 | Tên cửa hàng trên web luôn theo TÊN DỰ ÁN trong Sheet (sửa nhỏ vẫn giữ trang và địa chỉ cũ); tên có vẻ sai thì báo NAME CHECK, gõ sai vẫn giữ trang cũ; link /go/ của hãng đã gỡ không còn dẫn tới link affiliate cũ. Không đổi phần đo |
 | 2.14.6 | 01/12/2026 | Trang hãng không còn dòng nào trong Sheet thì tự ẩn, địa chỉ cũ tự chuyển (301) sang trang mới cùng website hoặc danh sách cửa hàng; 2 dòng trùng TÊN DỰ ÁN khác link không còn ghi đè link nhau (báo DUPLICATE NAME). Không đổi phần đo |

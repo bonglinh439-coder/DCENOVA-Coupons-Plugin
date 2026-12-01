@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.8
+Stable tag: 2.14.9
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.9 =
+* LINK ẢNH LOGO: only a real https link is used; any other text in the cell (a note) is ignored instead of being reported as a failed image.
+
 = 2.14.8 =
 * New Sheet column LINK ẢNH LOGO: a direct link to an image on the brand's own website. A logo becomes the store logo (and is never replaced automatically); a big square product photo is shown in place of a logo. Up to 5 images per sync; a link is downloaded once. Links that are not usable are reported as "LOGO LINK FAILED". For stores whose website blocks automatic reading (they showed only a letter).
 * Tracking unchanged.

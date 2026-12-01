@@ -321,7 +321,8 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		}
 		$line = $row['line'];
 		unset( $row['line'] );
-		$logo_link = isset( $row['logo_url'] ) ? dcn_clean_url( $row['logo_url'] ) : '';
+		// Only a real link counts: notes such as "already has a logo" in that cell are ignored.
+		$logo_link = ( isset( $row['logo_url'] ) && preg_match( '#^https://\S+$#i', trim( $row['logo_url'] ) ) ) ? dcn_clean_url( $row['logo_url'] ) : '';
 		unset( $row['logo_url'] ); // handled here, not by the CSV importer
 		// 2.13.4: the sheet decides a store's categories. The first row of a store replaces them
 		// (so a corrected DANH MỤC removes the old one); later rows of the same store add to them.
