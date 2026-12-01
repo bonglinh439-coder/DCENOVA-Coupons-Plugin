@@ -1,6 +1,6 @@
 {
-  "version": "2.15.0",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.0.zip",
-  "sha256": "1555b3a6765af9c840ee6e95dcd6742103140397646b74c5c91d8e0faa3207e5",
-  "notes": "2.15.0: a store with no row in the Google Sheet is removed from the web (store and offers go to the WordPress bin, deleted for good after 30 days) instead of staying as a draft; drafts left by 2.14.6-2.14.9 are removed at the next sync. Old addresses keep redirecting. Tracking unchanged."
+  "version": "2.15.1",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.1.zip",
+  "sha256": "6caf768541e110f49576ee3ace34fd3d1a2c9e9284e0226b8136ca82272c593c",
+  "notes": "2.15.1: sales in a store's announcement bar (e.g. Buy One, Get Second 20% Off; 30% off with code) are found and put on the store page by themselves; every store is checked every day. Includes 2.15.0 (stores no longer in the Sheet are removed, not kept as drafts). Tracking unchanged."
 }

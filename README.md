@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.15.1 | 01/12/2026 | Web tự đọc dòng khuyến mãi đầu trang của hãng (vd Cyber Monday Buy One Get Second 20% OFF) và đăng lên trang hãng; mọi hãng được kiểm mỗi ngày. Không đổi phần đo |
 | 2.15.0 | 01/12/2026 | Hãng không còn dòng trong Sheet thì xoá khỏi web (vào Thùng rác cùng các ưu đãi, WordPress tự xoá hẳn sau 30 ngày), không để bản nháp. Địa chỉ cũ vẫn tự chuyển. Không đổi phần đo |
 | 2.14.9 | 01/12/2026 | LINK ẢNH LOGO chỉ nhận link https, ghi chú chữ trong ô được bỏ qua. Không đổi phần đo |
 | 2.14.8 | 01/12/2026 | Cột LINK ẢNH LOGO trong Sheet: logo (hoặc ảnh sản phẩm) cho hãng chặn máy đọc. Không đổi phần đo |

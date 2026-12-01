@@ -26,13 +26,15 @@ function dcn_auto_deals_batch() {
 			'order'          => 'ASC',
 		)
 	);
-	$n = 0;
+	$n     = 0;
+	$start = microtime( true );
 	foreach ( $ids as $id ) {
 		if ( get_post_meta( $id, '_dcn_deals_checked', true ) === dcn_today() || ! dcn_clean_url( get_post_meta( $id, '_dcn_website', true ) ) ) {
 			continue;
 		}
 		dcn_find_store_deals( $id );
-		if ( ++$n >= (int) apply_filters( 'dcn_deal_checks_per_hour', 4 ) ) {
+		// 2.15.1: every store is looked at every day (10 an hour, at most ~45 seconds a run), so short sales are not missed.
+		if ( ++$n >= (int) apply_filters( 'dcn_deal_checks_per_hour', 10 ) || microtime( true ) - $start > 45 ) {
 			break;
 		}
 	}
@@ -62,11 +64,20 @@ function dcn_find_store_deals( $store_id ) {
 		$offer['source'] = $home['url'];
 		$found[ $kind ]  = $offer;
 	}
+	// 2.15.1: sales written in the store's announcement bar ("Cyber Monday: Buy One, Get Second 20% OFF").
+	foreach ( dcn_find_banner_offers( $home['html'], $store_id ) as $kind => $offer ) {
+		$offer['source'] = $home['url'];
+		$found[ $kind ]  = $offer;
+	}
 
-	foreach ( array( 'sale', 'shipping', 'gift', 'signup' ) as $kind ) {
+	foreach ( array( 'sale', 'shipping', 'gift', 'signup', 'promo', 'promo2' ) as $kind ) {
 		$existing = dcn_auto_deal( $store_id, $kind );
 		if ( isset( $found[ $kind ] ) ) {
-			dcn_save_auto_deal( $store_id, $kind, $found[ $kind ], $existing );
+			$id = dcn_save_auto_deal( $store_id, $kind, $found[ $kind ], $existing );
+			if ( $id && ! empty( $found[ $kind ]['code'] ) ) {
+				update_post_meta( $id, '_dcn_code', $found[ $kind ]['code'] );
+				update_post_meta( $id, '_dcn_type', 'code' );
+			}
 		} elseif ( $existing ) {
 			dcn_retire_auto_deal( $existing );
 		}
@@ -445,4 +456,140 @@ function dcn_review_action( WP_REST_Request $request ) {
 		'id'     => $id,
 		'status' => $approve ? 'published' : 'rejected',
 	);
+}
+
+/* ---------- 2.15.1: sales in the store's announcement bar ---------- */
+
+/** Text of the announcement bar(s) at the top of a store's homepage (Shopify and most themes), one piece per message. */
+function dcn_banner_texts( $html ) {
+	if ( '' === trim( (string) $html ) || ! class_exists( 'DOMDocument' ) ) {
+		return array();
+	}
+	$doc  = new DOMDocument();
+	$prev = libxml_use_internal_errors( true );
+	$doc->loadHTML( '<?xml encoding="UTF-8">' . preg_replace( '#<(script|style|noscript|svg)[^>]*>.*?</\1>#is', ' ', (string) $html ) );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $prev );
+	$xp    = new DOMXPath( $doc );
+	$lower = "translate(concat(' ',@class,' ',@id,' '),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+	$cond  = "contains($lower,'announcement') or contains($lower,'promo-bar') or contains($lower,'promobar') or contains($lower,'promo_bar') or contains($lower,'top-bar') or contains($lower,'topbar') or contains($lower,'ticker') or contains($lower,'marquee') or contains($lower,'notification-bar') or contains($lower,'header__message') or contains($lower,'site-banner') or contains($lower,'header-banner') or contains($lower,'promo-banner')";
+	$out   = array();
+	foreach ( $xp->query( "//announcement-bar | //*[$cond]" ) as $node ) {
+		// Only the innermost matching boxes: a wrapper would run two messages together.
+		if ( $xp->query( ".//announcement-bar | .//*[$cond]", $node )->length > 0 ) {
+			continue;
+		}
+		$bits = array();
+		foreach ( $xp->query( './/text()', $node ) as $t ) {
+			$bits[] = $t->nodeValue; // each text box on its own line ("<span>A</span><span>B</span>" is two messages)
+		}
+		$raw = html_entity_decode( implode( "\n", $bits ), ENT_QUOTES, 'UTF-8' );
+		if ( '' === trim( $raw ) || strlen( $raw ) > 2000 ) {
+			continue;
+		}
+		foreach ( preg_split( '/\s*[|•·]\s*|(?<=[.!?])\s+|\s*\n\s*|\s{2,}/u', $raw ) as $piece ) {
+			$piece = trim( preg_replace( '/\s+/u', ' ', $piece ), " \t\n\r\0\x0B-–—:" );
+			if ( strlen( $piece ) >= 8 && strlen( $piece ) <= 160 ) {
+				$out[ strtolower( $piece ) ] = $piece;
+			}
+		}
+	}
+	return array_values( $out );
+}
+
+/**
+ * Sales in the announcement bar: buy-X-get-Y, % or $ off, BOGO, with a code when one is written.
+ * Free shipping, free gift and first-order sign-up offers are left to dcn_find_text_offers. Over 60% is skipped.
+ * An offer that already exists on the store page (same words, e.g. added from MÃ CLAUDE TÌM) is not added twice.
+ *
+ * @return array<string, array> kind ('promo', 'promo2') => offer.
+ */
+function dcn_find_banner_offers( $html, $store_id = 0 ) {
+	$offers = array();
+	$have   = array();
+	if ( $store_id ) {
+		$posts = get_posts(
+			array(
+				'post_type'      => 'dcn_coupon',
+				'post_status'    => 'publish',
+				'posts_per_page' => 60,
+				'fields'         => 'ids',
+				'meta_key'       => '_dcn_store_id', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'     => (int) $store_id, // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+		foreach ( $posts as $pid ) {
+			$kind = (string) get_post_meta( $pid, '_dcn_auto', true );
+			if ( 'promo' === $kind || 'promo2' === $kind ) {
+				continue;
+			}
+			$k = strtolower( preg_replace( '/[^a-z0-9]/i', '', html_entity_decode( get_the_title( $pid ), ENT_QUOTES, 'UTF-8' ) ) );
+			if ( strlen( $k ) >= 8 ) {
+				$have[] = $k;
+			}
+		}
+	}
+	foreach ( dcn_banner_texts( $html ) as $s ) {
+		if ( count( $offers ) >= 2 ) {
+			break;
+		}
+		$promo = preg_match( '/\bbuy\s+(?:one|1|two|2|three|3|any)\b.{0,40}?\bget\b.{0,40}?(?:free|\d{1,2}\s?%\s*off|half\s+off|50%)/i', $s )
+			|| preg_match( '/\bbogo\b/i', $s )
+			|| preg_match( '/(?<![\d.])\d{1,2}\s?%\s*off\b/i', $s )
+			|| preg_match( '/[$£€]\s?\d{1,4}\s*off\b/i', $s );
+		if ( ! $promo ) {
+			continue;
+		}
+		if ( preg_match( '/\bfirst\s+(?:order|purchase)\b/i', $s ) && preg_match( '/sign\s?up|subscribe|join|newsletter|email/i', $s ) ) {
+			continue; // a sign-up offer: dcn_find_text_offers
+		}
+		if ( preg_match_all( '/(?<![\d.])(\d{1,3})\s?%/', $s, $p ) && max( array_map( 'intval', $p[1] ) ) > 60 ) {
+			continue; // over 60% is often an inflated price: leave it to Claude
+		}
+		$code = '';
+		if ( preg_match( '/\b(?i:code|coupon|promo\s*code)\s*[:\-]?\s*["“\']?([A-Z0-9][A-Z0-9_-]{2,19})\b/', $s, $m ) && ! in_array( $m[1], array( 'CODE', 'OFF', 'SALE' ), true ) && ( preg_match( '/\d/', $m[1] ) || strtoupper( $s ) !== $s ) ) { // in an all-capitals banner only a code with a digit is surely a code
+			$code = $m[1];
+		}
+		$title = dcn_banner_title( $s );
+		if ( $code ) {
+			$title = preg_replace( '/\b' . preg_quote( $code, '/' ) . '\b/i', $code, $title );
+		}
+		$key   = strtolower( preg_replace( '/[^a-z0-9]/i', '', $title ) );
+		$dupe  = false;
+		foreach ( $have as $h ) {
+			if ( str_contains( $key, $h ) || str_contains( $h, $key ) ) {
+				$dupe = true;
+				break;
+			}
+		}
+		if ( $dupe ) {
+			continue;
+		}
+		$kind            = isset( $offers['promo'] ) ? 'promo2' : 'promo';
+		$offers[ $kind ] = array(
+			'title'    => $title,
+			'type'     => $code ? 'code' : 'deal',
+			'code'     => $code,
+			'region'   => '',
+			'sentence' => $s,
+			'check'    => false,
+		);
+		$have[] = $key;
+	}
+	return $offers;
+}
+
+/** A tidy title from a banner sentence: "CYBER MONDAY SALE BUY ONE, GET SECOND 20% OFF" -> "Cyber Monday Sale Buy One, Get Second 20% Off". */
+function dcn_banner_title( $s ) {
+	$s = preg_replace( '/[\x{1F000}-\x{1FFFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]/u', '', (string) $s ); // no emoji in titles
+	$s = trim( preg_replace( '/\s+/u', ' ', $s ), " .!-–—:" );
+	if ( strtoupper( $s ) === $s ) {
+		$s = ucwords( strtolower( $s ) );
+		$s = preg_replace_callback( '/\b(bogo|usa|us|uk|eu)\b/i', fn( $m ) => strtoupper( $m[1] ), $s );
+	}
+	$s = preg_replace( '/\bOFF\b/', 'Off', $s );
+	if ( strlen( $s ) > 90 ) {
+		$s = rtrim( substr( $s, 0, strrpos( substr( $s, 0, 90 ), ' ' ) ), ' ,;:' ) . '…';
+	}
+	return $s;
 }
