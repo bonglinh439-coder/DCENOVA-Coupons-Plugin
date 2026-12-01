@@ -1,6 +1,6 @@
 {
-  "version": "2.14.9",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.9.zip",
-  "sha256": "761bd9269ee08d4a7c7f3b96b4ae5d0ca62bb6313422d2a9bd3577dfa58ab814",
-  "notes": "2.14.9: new Sheet column LINK ẢNH LOGO (logo or product photo for stores whose website blocks automatic reading; notes in the cell are ignored). Includes 2.14.7 (store names follow the Sheet, NAME CHECK), 2.14.6 (stores no longer in the Sheet are hidden and redirected; duplicate names do not overwrite links), 2.14.5 and 2.14.4. Tracking unchanged."
+  "version": "2.15.0",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.0.zip",
+  "sha256": "1555b3a6765af9c840ee6e95dcd6742103140397646b74c5c91d8e0faa3207e5",
+  "notes": "2.15.0: a store with no row in the Google Sheet is removed from the web (store and offers go to the WordPress bin, deleted for good after 30 days) instead of staying as a draft; drafts left by 2.14.6-2.14.9 are removed at the next sync. Old addresses keep redirecting. Tracking unchanged."
 }

@@ -637,6 +637,18 @@ function dcn_hide_orphan_stores( $sheet_stores ) {
 	if ( count( $sheet_stores ) < (int) floor( count( $live ) * 0.5 ) ) {
 		return 0;
 	}
+	// 2.15.0: pages hidden by 2.14.6-2.14.9 (drafts) are removed the same way now.
+	$old_drafts = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => 'draft',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_orphan_off', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	$live = array_merge( $live, $old_drafts );
 	$by_host = array();
 	foreach ( array_keys( $sheet_stores ) as $sid ) {
 		$h = dcn_plain_host( get_post_meta( $sid, '_dcn_website', true ) );
@@ -652,9 +664,11 @@ function dcn_hide_orphan_stores( $sheet_stores ) {
 		$h      = dcn_plain_host( get_post_meta( $id, '_dcn_website', true ) );
 		$target = ( $h && isset( $by_host[ $h ] ) ) ? $by_host[ $h ] : 0;
 		update_post_meta( $id, '_dcn_redirect_to', $target ? $target : 'stores' );
-		update_post_meta( $id, '_dcn_orphan', dcn_today() );
+		if ( ! get_post_meta( $id, '_dcn_orphan', true ) ) {
+			update_post_meta( $id, '_dcn_orphan', dcn_today() );
+		}
 		update_post_meta( $id, '_dcn_orphan_off', 1 );
-		wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+		dcn_remove_store( $id, $target );
 		++$hidden;
 	}
 	if ( $hidden ) {
@@ -673,10 +687,29 @@ function dcn_orphan_store_redirect() {
 	if ( ! preg_match( '#/store/([^/]+)/?$#', $path, $m ) ) {
 		return;
 	}
+	$slug = sanitize_title( rawurldecode( $m[1] ) );
+	// 2.15.0: removed stores (moved to the bin, then deleted by WordPress) are remembered by their address.
+	$map = (array) get_option( 'dcn_removed_store_paths', array() );
+	if ( isset( $map[ $slug ] ) ) {
+		$live = get_posts(
+			array(
+				'post_type'      => 'dcn_store',
+				'name'           => $slug,
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		if ( ! $live ) {
+			$to = $map[ $slug ];
+			wp_safe_redirect( ( is_numeric( $to ) && 'publish' === get_post_status( (int) $to ) ) ? get_permalink( (int) $to ) : home_url( '/stores/' ), 301, 'DCENOVA' );
+			exit;
+		}
+	}
 	$old = get_posts(
 		array(
 			'post_type'      => 'dcn_store',
-			'name'           => sanitize_title( rawurldecode( $m[1] ) ),
+			'name'           => $slug,
 			'post_status'    => 'draft',
 			'posts_per_page' => 1,
 			'fields'         => 'ids',
@@ -703,7 +736,7 @@ function dcn_sheet_owner_report_rows() {
 	$ids  = get_posts(
 		array(
 			'post_type'      => 'dcn_store',
-			'post_status'    => 'draft',
+			'post_status'    => array( 'draft', 'trash' ),
 			'posts_per_page' => 50,
 			'fields'         => 'ids',
 			'meta_key'       => '_dcn_orphan_off', // phpcs:ignore WordPress.DB.SlowDBQuery
@@ -715,7 +748,9 @@ function dcn_sheet_owner_report_rows() {
 			continue;
 		}
 		$where  = dcn_orphan_target_url( $id );
-		$rows[] = array( 'STORE NOT IN SHEET', get_the_title( $id ), home_url( '/store/' . get_post_field( 'post_name', $id ) . '/' ), 'Page hidden on ' . get_post_meta( $id, '_dcn_orphan', true ) . ' (no row in the Sheet any more). Its old address now goes to ' . $where . '. Do not run ads to the old address. Add the row back to the Sheet to show it again.' );
+		$slug   = (string) get_post_meta( $id, '_dcn_orphan_slug', true );
+		$slug   = '' !== $slug ? $slug : preg_replace( '/__trashed$/', '', (string) get_post_field( 'post_name', $id ) );
+		$rows[] = array( 'STORE NOT IN SHEET', get_the_title( $id ), home_url( '/store/' . $slug . '/' ), 'Store removed from the web on ' . get_post_meta( $id, '_dcn_orphan', true ) . ' (no row in the Sheet any more; moved to the WordPress bin, deleted for good after 30 days). Its old address now goes to ' . $where . '. Do not run ads to the old address. Add the row back to the Sheet to put it on the web again.' );
 	}
 	foreach ( (array) get_option( 'dcn_sheet_name_issues', array() ) as $d ) {
 		$why    = 'spaces' === $d['issue']
@@ -1007,4 +1042,32 @@ function dcn_sheet_logo_report_rows() {
 		$rows[] = array( 'LOGO LINK FAILED', get_the_title( $id ), (string) get_post_meta( $id, '_dcn_sheet_logo_failed', true ), 'The image in LINK ẢNH LOGO could not be used: ' . get_post_meta( $id, '_dcn_sheet_logo_error', true ) . '. Put a direct link to a PNG/JPG/WebP image (from the brand\'s own website).' );
 	}
 	return $rows;
+}
+
+/**
+ * 2.15.0: remove a store that left the Sheet: the store and its offers go to the WordPress bin (WordPress deletes
+ * them for good after 30 days). Its address is remembered so old links still lead somewhere useful.
+ */
+function dcn_remove_store( $store_id, $target ) {
+	$slug = preg_replace( '/__trashed$/', '', (string) get_post_field( 'post_name', $store_id ) );
+	if ( '' !== $slug ) {
+		$map          = (array) get_option( 'dcn_removed_store_paths', array() );
+		$map[ $slug ] = $target ? (int) $target : 'stores';
+		update_option( 'dcn_removed_store_paths', $map, false );
+		update_post_meta( $store_id, '_dcn_orphan_slug', $slug );
+	}
+	$offers = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_store_id', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => (int) $store_id, // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $offers as $cid ) {
+		wp_trash_post( $cid );
+	}
+	wp_trash_post( $store_id );
 }

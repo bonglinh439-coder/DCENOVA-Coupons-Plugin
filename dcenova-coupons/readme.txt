@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.9
+Stable tag: 2.15.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,10 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.15.0 =
+* A store that no longer has a row in the Google Sheet is removed from the web: the store and its offers go to the WordPress bin (WordPress deletes them for good after 30 days) instead of staying as drafts. Stores hidden as drafts by 2.14.6-2.14.9 are removed the same way at the next sync. The old address is remembered and keeps sending visitors to the store's current page or the store list, also after the bin is emptied. Adding the row back puts the store on the web again at its address.
+* Tracking unchanged.
+
 = 2.14.9 =
 * LINK ẢNH LOGO: only a real https link is used; any other text in the cell (a note) is ignored instead of being reported as a failed image.
 
