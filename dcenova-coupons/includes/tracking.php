@@ -288,29 +288,93 @@ function dcn_tracking_marker() {
 	wp_add_inline_script( 'dcenova-coupons', 'window.dcnTracking=' . wp_json_encode( $cfg ) . ';window.dcnTrackingMode=' . wp_json_encode( $cfg['mode'] ) . ';', 'before' );
 }
 
-/* ---------- "Verified": only when someone really checked the offer ---------- */
+/* ---------- "Verified": the offer was checked against an official source ---------- */
 
 /**
- * Where an offer's date comes from (meta _dcn_verify_src):
- * manual = typed in "Last verified" on the offer screen; store_site = the offer was on the store's own site that day
- * (automatic deals); network = the affiliate network listed it that day; import = CSV / Google Sheet; '' = older data.
+ * Where an offer comes from (2.14.1). Read from the meta each importer already sets, so older offers need no migration:
+ * claude = found by Claude on the store's own website (tab "MÃ CLAUDE TÌM"); store_site = automatic deal seen on the
+ * store's own website; network = listed by the affiliate network; partner = the owner's own code / offer from the brand's
+ * affiliate program (main Google Sheet tab); '' = added by hand.
  */
+function dcn_offer_origin( $coupon_id ) {
+	if ( get_post_meta( $coupon_id, '_dcn_claude', true ) ) {
+		return 'claude';
+	}
+	if ( get_post_meta( $coupon_id, '_dcn_auto', true ) ) {
+		return 'store_site';
+	}
+	if ( get_post_meta( $coupon_id, '_dcn_net', true ) ) {
+		return 'network';
+	}
+	if ( get_post_meta( $coupon_id, '_dcn_sheet', true ) ) {
+		return 'partner';
+	}
+	return '';
+}
+
+/** How the date was set by hand on the offer screen ("manual") - see admin.php. */
 function dcn_verify_src( $coupon_id ) {
 	return (string) get_post_meta( $coupon_id, '_dcn_verify_src', true );
 }
 
-/** The green "Verified" badge: only for an offer someone checked by hand in the last 30 days. */
-function dcn_verified_badge( $coupon_id ) {
-	return 'manual' === dcn_verify_src( $coupon_id ) && dcn_recently_verified( $coupon_id );
+/** The owner's own code from the brand's affiliate program: shown with the "DCENOVA Code" label. */
+function dcn_is_partner_code( $coupon_id ) {
+	return 'partner' === dcn_offer_origin( $coupon_id ) && 'code' === dcn_coupon_type( $coupon_id );
 }
 
-/** "Verified Nov 30, 2026" / "Seen on store site Nov 30, 2026" / "Updated Nov 30, 2026" ('' without a date). */
-function dcn_checked_label( $coupon_id ) {
+/** Is a date within the last $days days? */
+function dcn_within_days( $ymd, $days ) {
+	return is_string( $ymd ) && '' !== $ymd && $ymd >= gmdate( 'Y-m-d', strtotime( dcn_today() . ' -' . (int) $days . ' days' ) );
+}
+
+/**
+ * The green "Verified" badge: the offer was checked against an official source.
+ * - typed by hand on the offer screen: for 30 days;
+ * - the owner's partner code / offer from the brand's affiliate program: while it is live;
+ * - found by Claude on the store's site, seen on the store's site, or listed by the network: when that check is at most
+ *   14 days old (the daily checks keep the date fresh; an offer that is no longer found loses the badge).
+ */
+function dcn_verified_badge( $coupon_id ) {
 	$date = (string) get_post_meta( $coupon_id, '_dcn_verified', true );
+	if ( 'manual' === dcn_verify_src( $coupon_id ) ) {
+		return dcn_within_days( $date, 30 );
+	}
+	$origin = dcn_offer_origin( $coupon_id );
+	if ( 'partner' === $origin ) {
+		return true;
+	}
+	if ( in_array( $origin, array( 'claude', 'store_site', 'network' ), true ) ) {
+		return dcn_within_days( $date, (int) apply_filters( 'dcn_verified_days', 14 ) );
+	}
+	return false;
+}
+
+/** The line under the offer that says where it comes from and when it was checked ('' without a date). */
+function dcn_checked_label( $coupon_id ) {
+	$date   = (string) get_post_meta( $coupon_id, '_dcn_verified', true );
+	$origin = dcn_offer_origin( $coupon_id );
+	if ( '' === $date && 'partner' === $origin ) {
+		$date = get_the_date( 'Y-m-d', $coupon_id );
+	}
 	if ( '' === $date ) {
 		return '';
 	}
-	$src  = dcn_verify_src( $coupon_id );
-	$word = 'manual' === $src ? 'Verified' : ( 'store_site' === $src ? 'Seen on store site' : 'Updated' );
-	return $word . ' ' . dcn_format_date( $date );
+	$when = dcn_format_date( $date );
+	if ( 'manual' === dcn_verify_src( $coupon_id ) ) {
+		return 'Verified ' . $when;
+	}
+	switch ( $origin ) {
+		case 'partner':
+			return ( 'code' === dcn_coupon_type( $coupon_id ) ? 'Official partner code' : 'Official partner offer' ) . ' · added ' . $when;
+		case 'claude':
+			$store = (int) get_post_meta( $coupon_id, '_dcn_store_id', true );
+			$name  = $store ? html_entity_decode( get_the_title( $store ), ENT_QUOTES, 'UTF-8' ) : 'the store';
+			return sprintf( 'Found on %s\'s website %s. Apply it at checkout to confirm.', $name, $when );
+		case 'store_site':
+			return 'Seen on store site ' . $when;
+		case 'network':
+			$net = (string) get_post_meta( $coupon_id, '_dcn_net', true );
+			return 'Listed by ' . ( function_exists( 'dcn_net_label' ) && $net ? dcn_net_label( $net ) : 'the affiliate network' ) . ' ' . $when;
+	}
+	return 'Updated ' . $when;
 }

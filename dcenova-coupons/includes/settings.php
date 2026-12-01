@@ -30,6 +30,13 @@ function dcn_save_coupon_settings() {
 		'reveal'        => in_array( $reveal, array( 'popup', 'inline' ), true ) ? $reveal : 'popup',
 		'new_tab'       => empty( $_POST['new_tab'] ) ? 0 : 1,
 	);
+	// 2.14.1: Pixabay key for article photos. Empty field = keep the saved key; the key is never shown again.
+	$pix = sanitize_text_field( wp_unslash( $_POST['dcn_pixabay_key'] ?? '' ) );
+	if ( ! empty( $_POST['dcn_pixabay_clear'] ) ) {
+		delete_option( 'dcn_pixabay_key' );
+	} elseif ( '' !== $pix && preg_match( '/^[A-Za-z0-9-]{10,80}$/', $pix ) ) {
+		update_option( 'dcn_pixabay_key', $pix, false );
+	}
 	// phpcs:enable
 	update_option( 'dcn_coupon_behavior', $new, true );
 	if ( $new['tracking_mode'] !== $before['tracking_mode'] ) {
@@ -92,6 +99,17 @@ function dcn_settings_page() {
 							?>
 							</p>
 						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="dcn_pixabay_key">Pixabay API key</label><br><small>Khoá ảnh Pixabay</small></th>
+					<td>
+						<?php $has_pix = '' !== (string) get_option( 'dcn_pixabay_key', '' ); ?>
+						<input type="password" class="regular-text" id="dcn_pixabay_key" name="dcn_pixabay_key" value="" autocomplete="off" placeholder="<?php echo $has_pix ? esc_attr__( 'Saved - leave empty to keep it', 'dcenova-coupons' ) : esc_attr__( 'Paste your key here', 'dcenova-coupons' ); ?>">
+						<?php if ( $has_pix ) : ?>
+							<label style="margin-left:8px"><input type="checkbox" name="dcn_pixabay_clear" value="1"> Remove the saved key</label>
+						<?php endif; ?>
+						<p class="description">Optional. Articles with no picture from the brand get a free photo of their topic (a Christmas article gets a Christmas photo). With this key the photo comes from <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">Pixabay</a> (free account &rarr; API docs page shows your key); without it, only from Openverse (public-domain photos). The photographer is credited under the article. Status: <strong><?php echo $has_pix ? 'key saved' : 'no key'; ?></strong>.</p>
 					</td>
 				</tr>
 			</table>

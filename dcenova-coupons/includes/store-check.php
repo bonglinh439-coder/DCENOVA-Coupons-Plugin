@@ -647,6 +647,10 @@ function dcn_owner_report_rows() {
 	if ( function_exists( 'dcn_missing_logo_report_rows' ) ) {
 		$rows = array_merge( $rows, dcn_missing_logo_report_rows() );
 	}
+	// 2.14.1: lines of the MÃ CLAUDE TÌM tab that could not be used.
+	if ( function_exists( 'dcn_claude_offers_report_rows' ) ) {
+		$rows = array_merge( $rows, dcn_claude_offers_report_rows() );
+	}
 	// Articles waiting for the owner's "Publish" click (drafts and pending posts).
 	foreach ( get_posts( array( 'post_type' => 'post', 'post_status' => array( 'draft', 'pending' ), 'posts_per_page' => 50 ) ) as $p ) {
 		$link   = function_exists( 'dcn_quick_publish_url' ) ? dcn_quick_publish_url( $p->ID ) : admin_url( 'post.php?post=' . $p->ID . '&action=edit' );

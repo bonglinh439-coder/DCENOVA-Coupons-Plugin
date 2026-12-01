@@ -280,6 +280,7 @@
 		list.querySelectorAll('.dcn-card').forEach(function (card) {
 			card.hidden = filter !== 'all' && card.getAttribute('data-kind') !== filter;
 		});
+		list.dispatchEvent(new CustomEvent('dcn:filtered'));
 	});
 
 	// "Get Code": the code shows in the card and in a window. Nothing is copied and no store opens by itself.
@@ -395,6 +396,8 @@
 			go.setAttribute('data-dcn-action', 'go_to_store');
 			go.setAttribute('data-dcn-track', JSON.stringify(info || {}));
 			box.appendChild(go);
+			// 2.14.1: plain disclosure next to the store button.
+			box.appendChild(el('p', 'dcn-modal__support', 'Shopping through our link supports DCENOVA at no extra cost to you.'));
 		}
 
 		wrap.appendChild(backdrop);
@@ -1087,20 +1090,41 @@
 	});
 	document.querySelectorAll('[data-dcn-more]').forEach(function (list) {
 		var per = parseInt(list.getAttribute('data-dcn-more'), 10) || 24;
-		var cards = Array.prototype.slice.call(list.querySelectorAll(':scope > .dcn-card'));
+		var all = list.hasAttribute('data-dcn-more-all'); // 2.14.1 store pages: one click opens all the rest
+		var cards = [];
 		var wrap = list.parentNode.querySelector('.dcn-more-wrap');
 		var button = wrap && wrap.querySelector('.dcn-more');
 		var shown = per;
-		cards.forEach(function (card, i) {
-			if (i >= per) {
-				card.classList.add('dcn-later');
+		// Hide by the current order (the country sort may move cards; it sends "dcn:reordered").
+		var mark = function () {
+			cards = Array.prototype.slice.call(list.querySelectorAll(':scope > .dcn-card'));
+			cards.forEach(function (card, i) {
+				card.classList.toggle('dcn-later', i >= shown);
+			});
+		};
+		mark();
+		list.addEventListener('dcn:reordered', function () {
+			if (list.querySelector(':scope > .dcn-later')) {
+				mark();
+			}
+		});
+		// The All / Codes / Deals filter shows every matching offer.
+		list.addEventListener('dcn:filtered', function () {
+			shown = cards.length;
+			mark();
+			if (wrap && wrap.parentNode) {
+				wrap.remove();
 			}
 		});
 		if (!button) {
 			return;
 		}
 		button.addEventListener('click', function () {
-			var next = cards.slice(shown, shown + per);
+			var next = cards.slice(shown, all ? cards.length : shown + per);
+			if (all) {
+				shown = cards.length - per;
+				button.setAttribute('aria-expanded', 'true');
+			}
 			next.forEach(function (card) {
 				card.classList.remove('dcn-later');
 			});
@@ -1115,7 +1139,7 @@
 			if (left <= 0) {
 				wrap.remove();
 			} else {
-				button.querySelector('span').textContent = left;
+				(button.querySelector('.dcn-more__n') || button.querySelector('span')).textContent = left;
 			}
 		});
 	});
@@ -1403,6 +1427,7 @@
 				cards.forEach(function (c) {
 					list.appendChild(c);
 				});
+				list.dispatchEvent(new CustomEvent('dcn:reordered'));
 			});
 			pickers.forEach(function (sel) {
 				if (code && !sel.querySelector('option[value="' + code + '"]')) {

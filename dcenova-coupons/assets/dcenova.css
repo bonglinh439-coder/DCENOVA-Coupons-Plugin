@@ -545,6 +545,8 @@ html.dcn-modal-open { overflow: hidden; }
 .dcn .dcn-modal__code-text { flex: 1; min-width: 0; padding: 14px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 22px; font-weight: 800; letter-spacing: .08em; color: #166534; overflow-wrap: anywhere; user-select: all; }
 .dcn .dcn-modal__copy { min-width: 0; border-radius: 0; border: 0; padding: 0 22px; }
 .dcn .dcn-modal__note { margin: 10px 0 14px; font-size: 14px; color: var(--dcn-muted); }
+.dcn .dcn-more__n { font-weight: inherit; }
+.dcn .dcn-modal__support { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dcn-muted); text-align: center; }
 .dcn .dcn-modal__steps { display: flex; justify-content: center; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; counter-reset: s; font-size: 13px; color: #374151; }
 .dcn .dcn-modal__steps li { flex: 1; counter-increment: s; padding: 10px 8px; border-radius: 12px; background: #f9fafb; }
 .dcn .dcn-modal__steps li::before { content: counter(s); display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 auto 6px; border-radius: 50%; background: #0a0a0a; color: #4ade80; font-weight: 800; font-size: 12px; }
@@ -2200,3 +2202,5 @@ main:has(> .dcn-phero:first-child) { margin-top: 0 !important; }
 .dcn .dcn-modal__note.is-error, .dcn .dcn-codebox__hint.is-error { color: #b91c1c; }
 .dcn .dcn-mini .dcn-codebox__hint.is-error { display: block; }
 .dcn .dcn-codebox__code, .dcn .dcn-modal__code-text { -webkit-user-select: all; user-select: all; }
+/* 2.14.1: the owner's own code from the brand's partner program. */
+.dcn .dcn-badge--partner { background: #15803d; color: #fff; }

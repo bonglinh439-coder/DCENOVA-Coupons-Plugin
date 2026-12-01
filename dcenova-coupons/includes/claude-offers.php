@@ -1,0 +1,282 @@
+<?php
+/**
+ * 2.14.1: offers Claude finds on each store's own website - Google Sheet tab "MÃ CLAUDE TÌM".
+ *
+ * One row per offer. Columns (any order, accents optional):
+ *   TÊN DỰ ÁN   store name, exactly as on the site (required)
+ *   LOẠI        code / deal / free_shipping / signup / free_trial (also: mã, freeship, đăng ký, dùng thử)
+ *   MÃ          the code (empty for a deal)
+ *   ƯU ĐÃI      the offer title, e.g. "15% Off Sitewide" (required)
+ *   MÔ TẢ       optional short description
+ *   ĐIỀU KIỆN   terms (minimum order, new customers...)
+ *   LINK NGUỒN  the page of the STORE's website where it was found (required, https)
+ *   NGÀY TÌM    date first found
+ *   NGÀY KIỂM   date last seen on the store's site (shown as "Found on ...'s website <date>")
+ *   HẾT HẠN     expiry date (optional)
+ *   KHU VỰC     region (optional)
+ *   TRẠNG THÁI  "đang chạy" (live) / "hết" (gone -> taken off the site, kept as a draft)
+ * A row removed from the tab = the offer is taken off the site (draft). Nothing is ever deleted.
+ * The owner's own partner code always wins: a row with the same code for the same store is skipped.
+ *
+ * @package DCENOVA_Coupons
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** The tab's link: saved on Stores > Google Sheet Sync, else the main sheet with the default tab id (1008). */
+function dcn_claude_offers_url() {
+	$url = (string) get_option( 'dcn_claude_offers_url', '' );
+	if ( '' === $url ) {
+		$main = (string) get_option( 'dcn_sheet_url', '' );
+		if ( preg_match( '#(https://docs\.google\.com/spreadsheets/d/[a-zA-Z0-9_-]+)#', $main, $m ) ) {
+			$url = $m[1] . '/edit#gid=' . (int) apply_filters( 'dcn_claude_offers_gid', 1008 );
+		}
+	}
+	return $url;
+}
+
+/** LOẠI text -> offer type key. */
+function dcn_claude_type( $text, $code ) {
+	$k   = dcn_sheet_key( $text );
+	$map = array(
+		'code'          => array( 'code', 'ma', 'ma giam gia', 'coupon', 'promo code' ),
+		'deal'          => array( 'deal', 'sale', 'khuyen mai', 'uu dai' ),
+		'free_shipping' => array( 'free shipping', 'free ship', 'freeship', 'mien phi van chuyen' ),
+		'signup'        => array( 'signup', 'sign up', 'dang ky', 'newsletter', 'email' ),
+		'free_trial'    => array( 'free trial', 'trial', 'dung thu' ),
+	);
+	foreach ( $map as $type => $words ) {
+		if ( in_array( $k, $words, true ) || $k === str_replace( '_', ' ', $type ) ) {
+			return dcn_normalise_type( $type, $code );
+		}
+	}
+	return dcn_normalise_type( '', $code );
+}
+
+/** Read the tab. @return array|WP_Error */
+function dcn_claude_offer_rows( $tab_url ) {
+	$csv = dcn_sheet_csv_url( $tab_url );
+	if ( ! $csv ) {
+		return new WP_Error( 'claude_offers', 'Not a Google Sheets tab link.' );
+	}
+	$res = wp_remote_get( $csv, array( 'timeout' => 25, 'redirection' => 5 ) );
+	if ( is_wp_error( $res ) ) {
+		return $res;
+	}
+	$body = (string) wp_remote_retrieve_body( $res );
+	if ( 200 !== (int) wp_remote_retrieve_response_code( $res ) || false !== stripos( $body, '<html' ) ) {
+		return new WP_Error( 'claude_offers', 'Could not read the MÃ CLAUDE TÌM tab.' );
+	}
+	$fh = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	rewind( $fh );
+	$header = fgetcsv( $fh, 0, ',', '"', '\\' );
+	if ( ! $header ) {
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		return array();
+	}
+	$keys = array_map( 'dcn_sheet_key', $header );
+	$map  = array(
+		'store'   => array( 'ten du an', 'cua hang', 'store' ),
+		'type'    => array( 'loai', 'type' ),
+		'code'    => array( 'ma', 'ma coupon', 'code' ),
+		'title'   => array( 'uu dai', 'offer', 'title' ),
+		'desc'    => array( 'mo ta', 'description' ),
+		'terms'   => array( 'dieu kien', 'terms' ),
+		'source'  => array( 'link nguon', 'nguon', 'source' ),
+		'found'   => array( 'ngay tim', 'found' ),
+		'checked' => array( 'ngay kiem', 'checked' ),
+		'expiry'  => array( 'het han', 'expiry' ),
+		'region'  => array( 'khu vuc', 'region' ),
+		'status'  => array( 'trang thai', 'status' ),
+	);
+	$col = array();
+	foreach ( $map as $f => $names ) {
+		foreach ( $names as $n ) {
+			$i = array_search( $n, $keys, true );
+			if ( false !== $i ) {
+				$col[ $f ] = $i;
+				break;
+			}
+		}
+	}
+	if ( ! isset( $col['store'], $col['title'], $col['source'] ) ) {
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		return new WP_Error( 'claude_offers', 'The MÃ CLAUDE TÌM tab needs TÊN DỰ ÁN, ƯU ĐÃI and LINK NGUỒN columns.' );
+	}
+	$rows = array();
+	$line = 1;
+	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
+		++$line;
+		$row = array( 'line' => $line );
+		foreach ( array_keys( $map ) as $f ) {
+			$row[ $f ] = isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) $cells[ $col[ $f ] ] ) : '';
+		}
+		if ( '' === $row['store'] || '' === $row['title'] ) {
+			continue;
+		}
+		$rows[] = $row;
+	}
+	fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	return $rows;
+}
+
+/** Is the row marked as gone? */
+function dcn_claude_row_gone( $status ) {
+	return in_array( dcn_sheet_key( $status ), array( 'het', 'het han', 'gone', 'ended', 'khong con', 'ngung' ), true );
+}
+
+/** Create / update / take off the Claude offers. @return array summary. */
+function dcn_claude_offers_sync() {
+	$sum = array( 'new' => 0, 'updated' => 0, 'off' => 0, 'skipped' => 0, 'errors' => array() );
+	$url = dcn_claude_offers_url();
+	if ( '' === $url || ! dcn_lock( 'claude_offers', 600 ) ) {
+		return $sum;
+	}
+	$rows = dcn_claude_offer_rows( $url );
+	if ( is_wp_error( $rows ) ) {
+		dcn_unlock( 'claude_offers' );
+		$sum['errors'][] = $rows->get_error_message();
+		update_option( 'dcn_claude_offers_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
+		return $sum;
+	}
+	$seen = array();
+	foreach ( $rows as $row ) {
+		$store_id = dcn_store_id_from( $row['store'] );
+		$source   = dcn_clean_url( $row['source'] );
+		if ( ! $store_id ) {
+			$sum['errors'][] = 'Line ' . $row['line'] . ': store "' . $row['store'] . '" is not on the site.';
+			++$sum['skipped'];
+			continue;
+		}
+		if ( ! $source ) {
+			$sum['errors'][] = 'Line ' . $row['line'] . ': LINK NGUỒN is missing.';
+			++$sum['skipped'];
+			continue;
+		}
+		$code = sanitize_text_field( $row['code'] );
+		$type = dcn_claude_type( $row['type'], $code );
+		$key  = md5( $store_id . '|' . strtolower( '' !== $code ? 'code:' . $code : 'title:' . $row['title'] ) );
+		// The owner's own partner code for the same store wins.
+		if ( '' !== $code ) {
+			$partner = get_posts(
+				array(
+					'post_type'      => 'dcn_coupon',
+					'post_status'    => 'publish',
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+						array( 'key' => '_dcn_store_id', 'value' => $store_id ),
+						array( 'key' => '_dcn_code', 'value' => $code ),
+						array( 'key' => '_dcn_claude', 'compare' => 'NOT EXISTS' ),
+					),
+				)
+			);
+			if ( $partner ) {
+				++$sum['skipped'];
+				continue;
+			}
+		}
+		$seen[] = $key;
+		$found  = get_posts(
+			array(
+				'post_type'      => 'dcn_coupon',
+				'post_status'    => array( 'publish', 'draft', 'pending' ),
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_key'       => '_dcn_claude_key', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'     => $key, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'cache_results'  => false,
+			)
+		);
+		$gone  = dcn_claude_row_gone( $row['status'] );
+		$name  = html_entity_decode( get_the_title( $store_id ), ENT_QUOTES, 'UTF-8' );
+		$desc  = '' !== $row['desc'] ? $row['desc'] : sprintf( 'Found on %s\'s official website. Apply it at checkout to confirm it works for your order.', $name );
+		$title = sanitize_text_field( $row['title'] );
+		if ( $found ) {
+			$id = (int) $found[0];
+			if ( $gone ) {
+				if ( 'publish' === get_post_status( $id ) ) {
+					wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+					++$sum['off'];
+				}
+				continue;
+			}
+			wp_update_post(
+				array(
+					'ID'           => $id,
+					'post_title'   => $title,
+					'post_content' => wp_kses_post( $desc ),
+					'post_status'  => 'publish',
+				)
+			);
+			++$sum['updated'];
+		} else {
+			if ( $gone ) {
+				continue;
+			}
+			$id = wp_insert_post(
+				array(
+					'post_type'    => 'dcn_coupon',
+					'post_status'  => 'publish',
+					'post_title'   => $title,
+					'post_content' => wp_kses_post( $desc ),
+				)
+			);
+			if ( ! $id || is_wp_error( $id ) ) {
+				continue;
+			}
+			update_post_meta( $id, '_dcn_claude', 1 );
+			update_post_meta( $id, '_dcn_claude_key', $key );
+			update_post_meta( $id, '_dcn_store_id', $store_id );
+			$cats = wp_get_object_terms( $store_id, 'dcn_category', array( 'fields' => 'ids' ) );
+			if ( $cats && ! is_wp_error( $cats ) ) {
+				wp_set_object_terms( $id, array_map( 'intval', $cats ), 'dcn_category' );
+			}
+			++$sum['new'];
+		}
+		update_post_meta( $id, '_dcn_type', $type );
+		update_post_meta( $id, '_dcn_code', $code );
+		update_post_meta( $id, '_dcn_source', $source );
+		update_post_meta( $id, '_dcn_terms', sanitize_textarea_field( '' !== $row['terms'] ? $row['terms'] : 'Exclusions may apply - the store checks the code at checkout.' ) );
+		update_post_meta( $id, '_dcn_region', sanitize_text_field( $row['region'] ) );
+		update_post_meta( $id, '_dcn_expiry', dcn_parse_date( $row['expiry'] ) );
+		$checked = dcn_parse_date( '' !== $row['checked'] ? $row['checked'] : $row['found'] );
+		update_post_meta( $id, '_dcn_verified', $checked ? $checked : dcn_today() );
+		delete_post_meta( $id, '_dcn_verify_src' );
+	}
+	// Offers no longer in the tab: off the site (kept as drafts).
+	$live = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 500,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_claude', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $live as $id ) {
+		if ( ! in_array( (string) get_post_meta( $id, '_dcn_claude_key', true ), $seen, true ) ) {
+			wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+			++$sum['off'];
+		}
+	}
+	dcn_unlock( 'claude_offers' );
+	update_option( 'dcn_claude_offers_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
+	if ( $sum['new'] || $sum['updated'] || $sum['off'] ) {
+		dcn_bump_cache_version();
+	}
+	return $sum;
+}
+add_action( 'dcn_sheet_sync_event', 'dcn_claude_offers_sync', 25 );
+
+/* The report for the Google Sheet: lines of the tab that could not be used. */
+function dcn_claude_offers_report_rows() {
+	$last = (array) get_option( 'dcn_claude_offers_last', array() );
+	$rows = array();
+	foreach ( array_slice( (array) ( $last['errors'] ?? array() ), 0, 20 ) as $err ) {
+		$rows[] = array( 'CLAUDE OFFER SKIPPED', '', '', $err );
+	}
+	return $rows;
+}

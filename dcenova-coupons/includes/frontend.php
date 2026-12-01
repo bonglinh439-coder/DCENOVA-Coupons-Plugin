@@ -164,6 +164,54 @@ function dcn_offer_number( $coupon ) {
 	return array( '', 0 );
 }
 
+/**
+ * 2.14.1: order of the offers on a store page.
+ * 1 offers the owner marked Featured, 2 the owner's own partner codes (DCENOVA Code), 3 the biggest saving first
+ * (percent off by size, then money off by size, then "up to" sales, free shipping / trial, other offers), 4 newest.
+ * "Up to 35%" is never ranked as a 35% saving.
+ */
+function dcn_sort_store_offers( $coupons ) {
+	$keys = array();
+	foreach ( $coupons as $c ) {
+		list( $big, $small ) = dcn_offer_value( $c );
+		list( $unit, $num )  = dcn_offer_number( $c );
+		if ( 'pct' === $unit ) {
+			$tier = 5;
+		} elseif ( '' !== $unit ) {
+			$tier = 4;
+		} elseif ( 0 === strpos( $big, 'UP TO' ) ) {
+			$tier = 3;
+			$num  = (int) preg_replace( '/\D/', '', $big );
+		} elseif ( 'FREE' === $big ) {
+			$tier = 2;
+		} else {
+			$tier = 1;
+		}
+		$seen            = (string) get_post_meta( $c->ID, '_dcn_verified', true );
+		$keys[ $c->ID ]  = array(
+			get_post_meta( $c->ID, '_dcn_featured', true ) ? 1 : 0,
+			dcn_is_partner_code( $c->ID ) ? 1 : 0,
+			$tier,
+			(int) $num,
+			max( $seen, substr( $c->post_date, 0, 10 ) ),
+		);
+	}
+	usort(
+		$coupons,
+		function ( $a, $b ) use ( $keys ) {
+			$x = $keys[ $a->ID ];
+			$y = $keys[ $b->ID ];
+			for ( $i = 0; $i < 5; $i++ ) {
+				if ( $x[ $i ] !== $y[ $i ] ) {
+					return $x[ $i ] < $y[ $i ] ? 1 : -1;
+				}
+			}
+			return $b->ID - $a->ID;
+		}
+	);
+	return $coupons;
+}
+
 /** Verified in the last 30 days? */
 function dcn_recently_verified( $coupon_id ) {
 	$verified = get_post_meta( $coupon_id, '_dcn_verified', true );
@@ -229,9 +277,10 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 	if ( $expiry ) {
 		$meta[] = ( $expired ? 'Expired ' : 'Expires ' ) . esc_html( dcn_format_date( $expiry ) );
 	}
-	if ( $verified ) {
-		// 2.14.0: "Verified" only when someone checked the offer by hand; otherwise where the date comes from.
-		$meta[] = esc_html( dcn_checked_label( $id ) );
+	// 2.14.0/2.14.1: where the offer comes from and when it was last seen (partner codes: the day they were added).
+	$checked_label = ( $verified || 'partner' === dcn_offer_origin( $id ) ) ? dcn_checked_label( $id ) : '';
+	if ( '' !== $checked_label ) {
+		$meta[] = esc_html( $checked_label );
 	}
 	// 2.14.0: the old "Copied X times" counted /go/ visits, not copies - it is no longer shown to visitors
 	// (the number stays in the admin lists).
@@ -268,6 +317,9 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 		<div class="dcn-card__body">
 			<div class="dcn-card__tags">
 				<span class="dcn-badge dcn-badge--<?php echo esc_attr( $type ); ?>"><?php echo esc_html( $types[ $type ] ?? 'Deal' ); ?></span>
+				<?php if ( ! $expired && dcn_is_partner_code( $id ) ) : ?>
+					<span class="dcn-badge dcn-badge--partner" title="Our own code from the brand's partner program">DCENOVA Code</span>
+				<?php endif; ?>
 				<?php if ( ! $expired && dcn_verified_badge( $id ) ) : ?>
 					<span class="dcn-badge dcn-badge--verified">&#10003; Verified</span>
 				<?php endif; ?>
@@ -1045,7 +1097,16 @@ function dcn_render_store_page( $store_id, $about_html, $with_h1 ) {
 			. '</div>';
 	}
 	if ( $active ) {
-		$main .= dcn_coupon_list_html( $active, false );
+		// 2.14.1: best offers first; the top 10 show, the rest open with "Show N more offers" (all stay in the page).
+		$active = dcn_sort_store_offers( $active );
+		$per    = (int) apply_filters( 'dcn_store_offers_shown', 10 );
+		$list   = dcn_coupon_list_html( $active, false );
+		if ( count( $active ) > $per ) {
+			$left = count( $active ) - $per;
+			$list = preg_replace( '/<div class="dcn-list"( data-dcn-geo-sort)?>/', '<div class="dcn-list"$1 id="dcn-store-offers" data-dcn-more="' . $per . '" data-dcn-more-all="1">', $list, 1 );
+			$list = substr( $list, 0, -strlen( '</div>' ) ) . '<p class="dcn-more-wrap"><button type="button" class="dcn-btn dcn-btn--outline dcn-more" aria-controls="dcn-store-offers" aria-expanded="false"><span class="dcn-more__t">Show <b class="dcn-more__n">' . $left . '</b> more ' . _n( 'offer', 'offers', $left, 'dcenova-coupons' ) . '</span></button></p></div>';
+		}
+		$main .= $list;
 	} else {
 		// 2.13: no offer right now - no "no code" label, but useful next steps.
 		$main .= '<div class="dcn-store-empty"><p class="dcn-store-empty__text">We check ' . esc_html( $name ) . ' every day and add new codes and deals here as soon as we find them.</p>'

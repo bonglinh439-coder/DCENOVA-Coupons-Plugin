@@ -1,6 +1,6 @@
 {
-  "version": "2.14.0",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.0.zip",
-  "sha256": "f824a01d1c722286ced24e28b5173f91e7003a2ddfb55640a8846190d8395115",
-  "notes": "2.14.0: Get Code shows the code first (no auto copy, no auto open). Copy reports the real result. 'Copied X times' removed. Verified badge only for offers checked by hand. Safer /go/ links. New Stores > Settings with Tracking Mode (default legacy). Data Layer dcn_v1 (only in data_layer mode)."
+  "version": "2.14.1",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.1.zip",
+  "sha256": "b2dd1f869dacac4b3e8f893b93c542d6d72a033c8f271112be23651f9e284295",
+  "notes": "2.14.1: Verified badge by source + green DCENOVA Code label for your own partner codes. New Sheet tab MÃ CLAUDE TÌM (offers found on stores' own websites). Store pages: best offers first, top 10 + Show more. Articles always get a picture: brand image, else a free topic photo (Pixabay/Openverse), else a drawn cover. No more duplicate articles. Logo fallback to the store's site icon. Popup disclosure line."
 }

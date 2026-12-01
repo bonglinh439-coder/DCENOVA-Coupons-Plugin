@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.0
+Stable tag: 2.14.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,15 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.1 =
+* Verified badge by source: offers you checked by hand (30 days); your own partner codes from the Google Sheet (always, with the new green "DCENOVA Code" label); offers seen on the store's own website by Claude or by the site (14 days); offers listed by an affiliate network (14 days). The line under each offer says where it comes from: "Official partner code", "Found on {Store}'s website {date}. Apply it at checkout to confirm.", "Seen on store site", "Listed by {network}".
+* New Google Sheet tab "MÃ CLAUDE TÌM" (default tab id 1008, or its own link on Stores > Google Sheet Sync): codes, deals and free shipping Claude found on each store's own website. Rows marked "hết" or removed are taken off the site (kept as drafts). Your own partner code always wins over a row with the same code. Unusable lines appear in the CẢNH BÁO report.
+* Store pages: best offers first (Featured, then your DCENOVA codes, then the biggest saving - percent off, money off, "up to" sales, free shipping - then newest). The top 10 show; the rest open with "Show N more offers" (all offers stay in the page for search engines). The All / Codes / Deals tabs and the country sort keep working with it.
+* Articles always get a picture, in this order: 1) the brand's own picture (store banner or product photo); 2) a free photo of the topic - the TỪ KHOÁ ẢNH cell of the BÀI VIẾT tab, else the event (a Christmas article gets a Christmas photo, holiday illustrations allowed), else the store's category - from Pixabay (free key pasted on Stores > Settings) then Openverse (public-domain photos, no key); the photographer is credited under the article and no photo is used twice; 3) last resort, a DCENOVA cover drawn by the site (brand colour, store logo(s) with "vs" for comparisons, title, month; PHP GD + the free Poppins font, SIL OFL). Older articles without a picture get one by themselves (5 per hour); drawn covers are swapped for a real photo when one is found later (tried once a week).
+* No more duplicate articles ("...-2"): only one Google Sheet sync can run at a time (button and automatic run), an article without its key is found by its address and reused, and the Save buttons lock after the first click.
+* Logos: when a store's website blocks robots (most big brands), the store's own site icon is tried in a large size (kept only from 96 px up); the rest keep their letter and stay in the NO LOGO report.
+* "Get Code" window: a line under the store button - "Shopping through our link supports DCENOVA at no extra cost to you."
+
 = 2.14.0 =
 Base: 2.13.8 (sha256 83fdfd1ae0a7592f87dd6d789ecd498f9fb32fafcebb8dafa4c15098971433e2). Replaces both earlier "2.13.9" test builds, which were never installed.
 * "Get Code" now only shows the code (in the card and in a window). It no longer copies by itself and no longer opens the store by itself. The shopper clicks Copy, then "Go to <store>" (new tab by default).

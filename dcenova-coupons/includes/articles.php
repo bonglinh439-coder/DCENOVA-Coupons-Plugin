@@ -12,6 +12,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** The article that belongs to a sheet row: by its key, else by its address (slug) - any status but trash. */
+function dcn_article_find( $slug ) {
+	$found = get_posts(
+		array(
+			'post_type'        => 'post',
+			'post_status'      => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+			'posts_per_page'   => 1,
+			'meta_key'         => '_dcn_article_key', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'       => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'cache_results'    => false,
+			'suppress_filters' => true,
+		)
+	);
+	if ( $found ) {
+		return $found[0];
+	}
+	$by_slug = get_page_by_path( $slug, OBJECT, 'post' );
+	if ( $by_slug && 'trash' !== $by_slug->post_status ) {
+		update_post_meta( $by_slug->ID, '_dcn_article_key', $slug ); // adopt it instead of making a copy.
+		return $by_slug;
+	}
+	return null;
+}
+
 /** Read the articles tab. @return array|WP_Error rows with keys slug, title, type, event, excerpt, content, stores, publish. */
 function dcn_article_rows( $tab_url ) {
 	$csv = dcn_sheet_csv_url( $tab_url );
@@ -43,6 +67,7 @@ function dcn_article_rows( $tab_url ) {
 		'content' => array( 'noi dung', 'content' ),
 		'stores'  => array( 'cua hang', 'stores', 'store' ),
 		'publish' => array( 'dang', 'publish' ),
+		'image'   => array( 'tu khoa anh', 'anh', 'image', 'image keyword' ), // 2.14.1
 	);
 	$col = array();
 	foreach ( $map as $f => $names ) {
@@ -80,8 +105,13 @@ function dcn_articles_sync() {
 	if ( '' === $url ) {
 		return $sum;
 	}
+	if ( ! dcn_lock( 'articles' ) ) {
+		$sum['error'] = 'Another sync is running - skipped.';
+		return $sum;
+	}
 	$rows = dcn_article_rows( $url );
 	if ( is_wp_error( $rows ) ) {
+		dcn_unlock( 'articles' );
 		$sum['error'] = $rows->get_error_message();
 		update_option( 'dcn_articles_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
 		return $sum;
@@ -89,15 +119,8 @@ function dcn_articles_sync() {
 	foreach ( $rows as $row ) {
 		$content = wp_kses_post( $row['content'] );
 		$hash    = md5( $row['title'] . '|' . $row['excerpt'] . '|' . $content );
-		$found   = get_posts(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private' ),
-				'posts_per_page' => 1,
-				'meta_key'       => '_dcn_article_key', // phpcs:ignore WordPress.DB.SlowDBQuery
-				'meta_value'     => $row['slug'], // phpcs:ignore WordPress.DB.SlowDBQuery
-			)
-		);
+		$found   = dcn_article_find( $row['slug'] );
+		$found   = $found ? array( $found ) : array();
 		$auto    = in_array( dcn_sheet_key( $row['publish'] ), array( 'auto', 'tu dong', 'yes', 'publish', 'dang' ), true );
 		// Never publish by itself an article without the "How we picked" part (honesty rule for guides).
 		$ok_auto = $auto && false !== stripos( wp_strip_all_tags( $content ), 'how we picked' );
@@ -138,17 +161,17 @@ function dcn_articles_sync() {
 			++$sum[ $ok_auto ? 'published' : 'drafts' ];
 		}
 		update_post_meta( $id, '_dcn_article_type', sanitize_key( $row['type'] ) );
+		update_post_meta( $id, '_dcn_article_stores', sanitize_text_field( $row['stores'] ) );
 		if ( '' !== $row['event'] ) {
 			update_post_meta( $id, '_dcn_article_event', sanitize_title( $row['event'] ) );
 		}
-		// Picture: the banner of the first store in the article (brand's own picture), when it has none.
-		if ( ! has_post_thumbnail( $id ) && function_exists( 'dcn_guide_fallback_image_id' ) ) {
-			$img = dcn_guide_fallback_image_id( $id );
-			if ( $img ) {
-				set_post_thumbnail( $id, $img );
-			}
+		update_post_meta( $id, '_dcn_image_query', sanitize_text_field( $row['image'] ) );
+		// Picture: the brand's own picture (banner / product photo), else a drawn DCENOVA cover (2.14.1).
+		if ( function_exists( 'dcn_article_picture' ) ) {
+			dcn_article_picture( $id );
 		}
 	}
+	dcn_unlock( 'articles' );
 	update_option( 'dcn_articles_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
 	dcn_bump_cache_version();
 	return $sum;

@@ -720,3 +720,24 @@ function dcn_adult_store_ids() {
 function dcn_is_adult_store( $store_id ) {
 	return in_array( (int) $store_id, dcn_adult_store_ids(), true );
 }
+
+/**
+ * 2.14.1: one sync at a time. Two syncs running together (a double click on "Save & sync now", or the button at the
+ * same moment as the automatic run) both saw "no article yet" and created the same article twice ("...-2").
+ * add_option() is atomic: only one caller can create the lock; a lock older than $ttl seconds is stale and replaced.
+ */
+function dcn_lock( $name, $ttl = 300 ) {
+	$key = 'dcn_lock_' . $name;
+	if ( add_option( $key, time(), '', false ) ) {
+		return true;
+	}
+	$since = (int) get_option( $key );
+	if ( $since && time() - $since > $ttl ) {
+		delete_option( $key );
+		return add_option( $key, time(), '', false );
+	}
+	return false;
+}
+function dcn_unlock( $name ) {
+	delete_option( 'dcn_lock_' . $name );
+}

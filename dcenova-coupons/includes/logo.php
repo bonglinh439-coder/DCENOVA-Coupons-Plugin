@@ -248,7 +248,7 @@ function dcn_fetch_store_logo( $store_id, $logo_url = '', $force = false ) {
 			dcn_detect_brand_color( $store_id );
 			return true;
 		}
-		return new WP_Error( 'no_logo', 'No logo found on the website.' );
+		return dcn_logo_icon_fallback( $store_id, $website, new WP_Error( 'no_logo', 'No logo found on the website.' ) );
 	}
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 
@@ -280,7 +280,7 @@ function dcn_fetch_store_logo( $store_id, $logo_url = '', $force = false ) {
 		);
 	}
 	if ( ! $files ) {
-		return $last ? $last : new WP_Error( 'no_logo', 'No logo found on the website.' );
+		return dcn_logo_icon_fallback( $store_id, $website, $last ? $last : new WP_Error( 'no_logo', 'No logo found on the website.' ) );
 	}
 
 	$chosen = dcn_pick_logo( $files );
@@ -314,6 +314,43 @@ function dcn_fetch_store_logo( $store_id, $logo_url = '', $force = false ) {
 			$colour = dcn_site_brand_color( $website, 'css' );
 		}
 		update_post_meta( $store_id, '_dcn_brand_color', $colour );
+	}
+	return true;
+}
+
+/**
+ * 2.14.1: last automatic try when the website blocks robots (most big brands): the store's own site icon,
+ * fetched in a large size from Google's public favicon service. Kept only when it is a real icon (at least 96 px,
+ * Google answers a tiny grey globe for unknown sites) - otherwise the store keeps its letter and is listed as NO LOGO.
+ *
+ * @param WP_Error $err Error to return when this does not work either.
+ */
+function dcn_logo_icon_fallback( $store_id, $website, $err ) {
+	$host = wp_parse_url( (string) $website, PHP_URL_HOST );
+	if ( ! $host || ! apply_filters( 'dcn_logo_icon_fallback', true, $store_id ) ) {
+		return $err;
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	$tmp = download_url( 'https://www.google.com/s2/favicons?sz=256&domain=' . rawurlencode( preg_replace( '/^www\./', '', $host ) ), 12 );
+	if ( is_wp_error( $tmp ) ) {
+		return $err;
+	}
+	$mime = wp_get_image_mime( $tmp );
+	$dims = @getimagesize( $tmp ); // phpcs:ignore
+	if ( ! in_array( $mime, array( 'image/png', 'image/jpeg', 'image/gif', 'image/webp' ), true ) || ! $dims || min( (int) $dims[0], (int) $dims[1] ) < 96 ) {
+		wp_delete_file( $tmp );
+		return $err;
+	}
+	$info   = dcn_image_colour_info( $tmp );
+	$result = dcn_sideload_logo_file( $store_id, $tmp, $mime );
+	if ( true !== $result ) {
+		return $err;
+	}
+	update_post_meta( $store_id, '_dcn_logo_auto', 1 );
+	update_post_meta( $store_id, '_dcn_logo_src', 'site-icon' );
+	update_post_meta( $store_id, '_dcn_logo_bg', $info['bg'] );
+	if ( ! get_post_meta( $store_id, '_dcn_brand_color_manual', true ) && ! get_post_meta( $store_id, '_dcn_brand_color', true ) && ! empty( $info['colour'] ) ) {
+		update_post_meta( $store_id, '_dcn_brand_color', $info['colour'] );
 	}
 	return true;
 }

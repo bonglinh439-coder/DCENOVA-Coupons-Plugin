@@ -319,7 +319,11 @@ function dcn_sheet_schedule() {
 }
 add_action( 'dcn_sheet_sync_event', 'dcn_sheet_cron_run' );
 function dcn_sheet_cron_run() {
+	if ( ! dcn_lock( 'sheet', 600 ) ) {
+		return; // 2.14.1: the button run is still going.
+	}
 	dcn_sheet_sync( true );
+	dcn_unlock( 'sheet' );
 }
 
 /* ---------- Admin page: Stores > Google Sheet ---------- */
@@ -343,6 +347,9 @@ function dcn_sheet_save() {
 	// 2.13: optional second tab with articles.
 	$art = esc_url_raw( trim( wp_unslash( $_POST['dcn_articles_url'] ?? '' ) ) );
 	update_option( 'dcn_articles_url', $art && dcn_sheet_csv_url( $art ) ? $art : '', false );
+	// 2.14.1: optional link of the MÃ CLAUDE TÌM tab (empty = the main sheet, tab id 1008).
+	$cl = esc_url_raw( trim( wp_unslash( $_POST['dcn_claude_offers_url'] ?? '' ) ) );
+	update_option( 'dcn_claude_offers_url', $cl && dcn_sheet_csv_url( $cl ) ? $cl : '', false );
 	// 2.13.7: optional update link (one-click plugin updates).
 	$upd = esc_url_raw( trim( wp_unslash( $_POST['dcn_update_url'] ?? '' ) ) );
 	if ( $upd !== (string) get_option( 'dcn_update_url', '' ) ) {
@@ -352,9 +359,17 @@ function dcn_sheet_save() {
 	}
 	$back = admin_url( 'edit.php?post_type=dcn_store&page=dcn-sheet' );
 	if ( $url && ! empty( $_POST['dcn_sync_now'] ) ) {
+		if ( ! dcn_lock( 'sheet', 600 ) ) {
+			wp_safe_redirect( add_query_arg( 'dcn_sheet_msg', 'busy', $back ) ); // 2.14.1: a sync is already running.
+			exit;
+		}
 		$sum = dcn_sheet_sync( false );
+		dcn_unlock( 'sheet' );
 		if ( function_exists( 'dcn_articles_sync' ) ) {
 			dcn_articles_sync();
+		}
+		if ( function_exists( 'dcn_claude_offers_sync' ) ) {
+			dcn_claude_offers_sync();
 		}
 		// Pictures: the page carries on by itself (logos first, then banners & products).
 		$ids = (array) ( $sum['new_ids'] ?? array() );
@@ -387,6 +402,8 @@ function dcn_sheet_page() {
 		<h1>Google Sheet Sync</h1>
 		<?php if ( 'badlink' === $msg ) : ?>
 			<div class="notice notice-error"><p>That is not a Google Sheets link. Copy the link from the address bar of the sheet.</p></div>
+		<?php elseif ( 'busy' === $msg ) : ?>
+			<div class="notice notice-warning"><p>A sync is already running. Wait a minute, then reload this page.</p></div>
 		<?php elseif ( 'saved' === $msg ) : ?>
 			<div class="notice notice-success"><p>Saved.</p></div>
 		<?php elseif ( 'synced' === $msg && $log ) : ?>
@@ -399,7 +416,7 @@ function dcn_sheet_page() {
 			<li><strong>Row deleted</strong> &rarr; that code is taken offline (moved to Coupons &gt; Drafts). Nothing is deleted. Stores are never removed.</li>
 			<li>Stores and codes added by hand in WordPress are never touched by the sync.</li>
 		</ul>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="var f=this;setTimeout(function(){f.querySelectorAll('[type=submit]').forEach(function(b){b.disabled=true;});},0);">
 			<input type="hidden" name="action" value="dcn_sheet_save">
 			<?php wp_nonce_field( 'dcn_sheet' ); ?>
 			<table class="form-table" role="presentation">
@@ -408,8 +425,12 @@ function dcn_sheet_page() {
 					<p class="description">In Google Sheets: <em>Share &gt; General access &gt; Anyone with the link (Viewer)</em>. The first tab is read (or the tab open in the link).</p></td></tr>
 				<tr><th scope="row"><label for="dcn_articles_url">Articles tab (optional)</label></th>
 					<td><input type="url" class="large-text" id="dcn_articles_url" name="dcn_articles_url" value="<?php echo esc_attr( (string) get_option( 'dcn_articles_url', '' ) ); ?>" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=...">
-					<p class="description">Link of the <em>BÀI VIẾT</em> tab (open the tab, copy the address). Columns: <code>SLUG</code>, <code>TIÊU ĐỀ</code>, <code>LOẠI</code>, <code>SỰ KIỆN</code>, <code>MÔ TẢ</code>, <code>NỘI DUNG</code>, <code>CỬA HÀNG</code>, <code>ĐĂNG</code> (auto / draft). Drafts appear in the CẢNH BÁO report with a one-click publish link.
+					<p class="description">Link of the <em>BÀI VIẾT</em> tab (open the tab, copy the address). Columns: <code>SLUG</code>, <code>TIÊU ĐỀ</code>, <code>LOẠI</code>, <code>SỰ KIỆN</code>, <code>MÔ TẢ</code>, <code>NỘI DUNG</code>, <code>CỬA HÀNG</code>, <code>ĐĂNG</code> (auto / draft), <code>TỪ KHOÁ ẢNH</code> (optional, English words for the article photo, e.g. <em>christmas gifts</em>). Drafts appear in the CẢNH BÁO report with a one-click publish link.
 					<?php $al = (array) get_option( 'dcn_articles_last', array() ); if ( ! empty( $al['time'] ) ) { echo '<br>Last read: ' . esc_html( mysql2date( 'M j, H:i', $al['time'] ) ) . ' - new ' . (int) $al['new'] . ', updated ' . (int) $al['updated'] . ', published ' . (int) $al['published'] . ', drafts ' . (int) $al['drafts'] . ( $al['error'] ? ' - ' . esc_html( $al['error'] ) : '' ); } ?></p></td></tr>
+				<tr><th scope="row"><label for="dcn_claude_offers_url">Offers found by Claude (optional)</label></th>
+					<td><input type="url" class="large-text" id="dcn_claude_offers_url" name="dcn_claude_offers_url" value="<?php echo esc_attr( (string) get_option( 'dcn_claude_offers_url', '' ) ); ?>" placeholder="Empty = the MÃ CLAUDE TÌM tab of the sheet above">
+					<p class="description">Codes, deals and free shipping that Claude found on each store's own website. Shown as <em>"Found on {Store}'s website {date}. Apply it at checkout to confirm."</em> A row marked <code>hết</code> or removed from the tab is taken off the site (kept as a draft). Your own partner codes always win over a row with the same code.
+					<?php $cl = (array) get_option( 'dcn_claude_offers_last', array() ); if ( ! empty( $cl['time'] ) ) { echo '<br>Last read: ' . esc_html( mysql2date( 'M j, H:i', $cl['time'] ) ) . ' - new ' . (int) $cl['new'] . ', updated ' . (int) $cl['updated'] . ', taken off ' . (int) $cl['off'] . ', skipped ' . (int) $cl['skipped'] . ( ! empty( $cl['errors'] ) ? ' - ' . esc_html( implode( ' / ', array_slice( (array) $cl['errors'], 0, 3 ) ) ) : '' ); } ?></p></td></tr>
 				<tr><th scope="row"><label for="dcn_update_url">Plugin update link (optional)</label></th>
 					<td><input type="url" class="large-text" id="dcn_update_url" name="dcn_update_url" value="<?php echo esc_attr( (string) get_option( 'dcn_update_url', '' ) ); ?>" placeholder="https://.../dcenova-update.json">
 					<p class="description">Leave empty unless Claude gives you a link. With it, new versions of this plugin appear in <em>Plugins</em> with the normal <strong>Update now</strong> button - no zip upload.<?php $um = function_exists( 'dcn_update_manifest' ) ? dcn_update_manifest() : null; if ( $um ) { echo '<br>Latest version at the link: <strong>' . esc_html( $um['version'] ) . '</strong> (installed: ' . esc_html( DCN_VERSION ) . ').'; } ?></p></td></tr>
