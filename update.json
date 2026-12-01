@@ -1,6 +1,6 @@
 {
-  "version": "2.14.1",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.1.zip",
-  "sha256": "b2dd1f869dacac4b3e8f893b93c542d6d72a033c8f271112be23651f9e284295",
-  "notes": "2.14.1: Verified badge by source + green DCENOVA Code label for your own partner codes. New Sheet tab MÃ CLAUDE TÌM (offers found on stores' own websites). Store pages: best offers first, top 10 + Show more. Articles always get a picture: brand image, else a free topic photo (Pixabay/Openverse), else a drawn cover. No more duplicate articles. Logo fallback to the store's site icon. Popup disclosure line."
+  "version": "2.14.2",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.2.zip",
+  "sha256": "f711a7352b05c9ed5a1e45246aadd3572cc56da8a2976b6584954ba85d399954",
+  "notes": "2.14.2: 'Did it work?' votes no longer hide codes - reported codes go to CẢNH BÁO for Claude to check. Claude rows marked 'hết' move to recently expired offers. Stand-in article pictures are replaced weekly by a real one when found ('giữ' keeps). Safety for a half-empty Claude tab. Your own Sheet codes always win."
 }

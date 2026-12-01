@@ -201,8 +201,20 @@ function dcn_attach_cover( $post_id ) {
 	}
 	update_post_meta( $id, '_wp_attachment_image_alt', html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ) );
 	update_post_meta( $post_id, '_dcn_cover_auto', 1 );
+	dcn_mark_picture( $post_id, $id, 'cover' );
 	set_post_thumbnail( $post_id, $id );
 	return (int) $id;
+}
+
+/** 2.14.2: "giữ" (keep) in the TỪ KHOÁ ẢNH cell = never change this article's picture. */
+function dcn_picture_locked( $post_id ) {
+	return in_array( dcn_sheet_key( (string) get_post_meta( $post_id, '_dcn_image_query', true ) ), array( 'giu', 'giu anh', 'keep' ), true );
+}
+
+/** 2.14.2: remember which picture this process set, and from where (brand / photo / cover). */
+function dcn_mark_picture( $post_id, $att_id, $src ) {
+	update_post_meta( $post_id, '_dcn_pic_att', (int) $att_id );
+	update_post_meta( $post_id, '_dcn_pic_src', $src );
 }
 
 /* ---------- 2.14.1: free topic photo (Pixabay, then Openverse) ---------- */
@@ -210,6 +222,9 @@ function dcn_attach_cover( $post_id ) {
 /** What to search for: the TỪ KHOÁ ẢNH cell, else the event, else the store category, else the title. */
 function dcn_article_image_query( $post_id ) {
 	$q = trim( (string) get_post_meta( $post_id, '_dcn_image_query', true ) );
+	if ( dcn_picture_locked( $post_id ) ) {
+		$q = '';
+	}
 	if ( '' !== $q ) {
 		return $q;
 	}
@@ -274,12 +289,18 @@ function dcn_pixabay_search( $query, $any_kind = false ) {
 		),
 		'https://pixabay.com/api/'
 	);
-	$res = wp_remote_get( $url, array( 'timeout' => 15 ) );
-	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
-		return array();
+	// Pixabay asks API users to keep answers for 24 hours instead of asking again.
+	$ckey = 'dcn_pix_' . md5( $query . '|' . (int) $any_kind );
+	$data = get_transient( $ckey );
+	if ( ! is_array( $data ) ) {
+		$res = wp_remote_get( $url, array( 'timeout' => 15 ) );
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			return array();
+		}
+		$data = (array) json_decode( (string) wp_remote_retrieve_body( $res ), true );
+		set_transient( $ckey, $data, DAY_IN_SECONDS );
 	}
-	$data = json_decode( (string) wp_remote_retrieve_body( $res ), true );
-	$out  = array();
+	$out = array();
 	foreach ( (array) ( $data['hits'] ?? array() ) as $h ) {
 		if ( empty( $h['largeImageURL'] ) ) {
 			continue;
@@ -312,12 +333,17 @@ function dcn_openverse_search( $query ) {
 		),
 		'https://api.openverse.org/v1/images/'
 	);
-	$res = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'DCENOVA Coupons/' . DCN_VERSION . ' (' . home_url() . ')' ) ) );
-	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
-		return array();
+	$ckey = 'dcn_ov_' . md5( $query );
+	$data = get_transient( $ckey );
+	if ( ! is_array( $data ) ) {
+		$res = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'DCENOVA Coupons/' . DCN_VERSION . ' (' . home_url() . ')' ) ) );
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			return array();
+		}
+		$data = (array) json_decode( (string) wp_remote_retrieve_body( $res ), true );
+		set_transient( $ckey, $data, DAY_IN_SECONDS );
 	}
-	$data = json_decode( (string) wp_remote_retrieve_body( $res ), true );
-	$out  = array();
+	$out = array();
 	foreach ( (array) ( $data['results'] ?? array() ) as $r ) {
 		if ( empty( $r['url'] ) || ( isset( $r['width'] ) && (int) $r['width'] < 1000 ) ) {
 			continue;
@@ -378,6 +404,7 @@ function dcn_attach_topic_photo( $post_id ) {
 		update_post_meta( $id, '_wp_attachment_image_alt', html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ) );
 		update_post_meta( $id, '_dcn_photo_credit', array( 'text' => $credit, 'url' => esc_url_raw( $c['page'] ) ) );
 		set_post_thumbnail( $post_id, $id );
+		dcn_mark_picture( $post_id, $id, 'photo' );
 		update_post_meta( $post_id, '_dcn_cover_photo', $c['id'] );
 		$used[] = (string) $c['id'];
 		update_option( 'dcn_used_photo_ids', array_slice( $used, -2000 ), false );
@@ -412,6 +439,7 @@ function dcn_article_picture( $post_id ) {
 	$img = function_exists( 'dcn_guide_fallback_image_id' ) ? dcn_guide_fallback_image_id( $post_id ) : 0;
 	if ( $img ) {
 		set_post_thumbnail( $post_id, $img );
+		dcn_mark_picture( $post_id, $img, 'brand' );
 		return;
 	}
 	if ( dcn_attach_topic_photo( $post_id ) ) {
@@ -423,25 +451,39 @@ function dcn_article_picture( $post_id ) {
 /* Articles already on the site without a picture: a few per hourly batch. */
 add_action( 'dcn_hourly_batch', 'dcn_cover_backfill', 45 );
 function dcn_cover_backfill() {
-	if ( ! dcn_cover_supported() ) {
-		return;
-	}
+	// 3 a run; an article that got nothing is tried again the next day (not every hour).
 	$ids = get_posts(
 		array(
 			'post_type'      => 'post',
 			'post_status'    => 'publish',
-			'posts_per_page' => 5,
+			'posts_per_page' => 3,
 			'fields'         => 'ids',
 			'no_found_rows'  => true,
-			'meta_query'     => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				'relation' => 'AND',
+				array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ),
+				array(
+					'relation' => 'OR',
+					array( 'key' => '_dcn_pic_tried', 'compare' => 'NOT EXISTS' ),
+					array( 'key' => '_dcn_pic_tried', 'value' => dcn_today(), 'compare' => '<', 'type' => 'DATE' ),
+				),
+			),
 		)
 	);
 	foreach ( $ids as $id ) {
+		update_post_meta( $id, '_dcn_pic_tried', dcn_today() );
 		dcn_article_picture( $id );
 	}
 }
 
-/* Articles that only got a drawn cover: try a real photo again once a week (e.g. after the Pixabay key is saved). */
+/**
+ * 2.14.2: once a week per article, a better picture replaces a "stand-in" one:
+ * - the drawn DCENOVA cover, or
+ * - a picture the owner set by hand because none was found (the owner's choice: those are temporary).
+ * The new picture must be a real one: the brand's own picture first, else a free photo of the topic. When nothing is
+ * found the current picture stays. The owner's file stays in the Media Library; only the unused drawn cover is deleted.
+ * Pictures this process already found (brand / photo) are kept. "giữ" in the TỪ KHOÁ ẢNH cell keeps any picture as it is.
+ */
 add_action( 'dcn_hourly_batch', 'dcn_cover_upgrade', 46 );
 function dcn_cover_upgrade() {
 	$ids = get_posts(
@@ -451,24 +493,42 @@ function dcn_cover_upgrade() {
 			'posts_per_page' => 5,
 			'fields'         => 'ids',
 			'no_found_rows'  => true,
-			'meta_query'     => array( array( 'key' => '_dcn_cover_auto', 'value' => '1' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				'relation' => 'AND',
+				array( 'key' => '_thumbnail_id', 'compare' => 'EXISTS' ),
+				array(
+					'relation' => 'OR',
+					array( 'key' => '_dcn_cover_retry', 'compare' => 'NOT EXISTS' ),
+					array( 'key' => '_dcn_cover_retry', 'value' => dcn_add_days( dcn_today(), -7 ), 'compare' => '<=', 'type' => 'DATE' ),
+				),
+			),
 		)
 	);
-	$week = dcn_add_days( dcn_today(), -7 );
 	foreach ( $ids as $id ) {
-		if ( (string) get_post_meta( $id, '_dcn_cover_retry', true ) > $week ) {
+		update_post_meta( $id, '_dcn_cover_retry', dcn_today() );
+		if ( dcn_picture_locked( $id ) ) {
 			continue;
 		}
-		update_post_meta( $id, '_dcn_cover_retry', dcn_today() );
-		$old = (int) get_post_thumbnail_id( $id );
-		delete_post_thumbnail( $id );
-		if ( dcn_attach_topic_photo( $id ) ) {
-			delete_post_meta( $id, '_dcn_cover_auto' );
-			if ( $old ) {
-				wp_delete_attachment( $old, true ); // the drawn cover is no longer used.
-			}
-		} elseif ( $old ) {
-			set_post_thumbnail( $id, $old );
+		$old  = (int) get_post_thumbnail_id( $id );
+		$ours = $old && (int) get_post_meta( $id, '_dcn_pic_att', true ) === $old;
+		$src  = $ours ? (string) get_post_meta( $id, '_dcn_pic_src', true ) : 'owner';
+		if ( in_array( $src, array( 'brand', 'photo' ), true ) ) {
+			continue; // already a real picture found by this process.
 		}
+		$brand = function_exists( 'dcn_guide_fallback_image_id' ) ? (int) dcn_guide_fallback_image_id( $id ) : 0;
+		if ( $brand && $brand !== $old ) {
+			set_post_thumbnail( $id, $brand );
+			dcn_mark_picture( $id, $brand, 'brand' );
+		} else {
+			delete_post_thumbnail( $id );
+			if ( ! dcn_attach_topic_photo( $id ) ) {
+				set_post_thumbnail( $id, $old ); // nothing better: keep the current picture.
+				continue;
+			}
+		}
+		if ( 'cover' === $src ) {
+			wp_delete_attachment( $old, true ); // the drawn cover is no longer used.
+		}
+		delete_post_meta( $id, '_dcn_cover_auto' );
 	}
 }

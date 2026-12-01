@@ -24,5 +24,6 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.14.2 | 01/12/2026 | 👎 của khách không tự ẩn mã (Claude kiểm rồi quyết định); dòng "hết" xuống mục hết hạn; ảnh bài viết tạm được thay bằng ảnh thật hằng tuần ("giữ" để giữ); chống gỡ nhầm hàng loạt; mã trong Sheet luôn là của chủ web |
 | 2.14.1 | 01/12/2026 | Verified theo nguồn + nhãn DCENOVA Code; tab MÃ CLAUDE TÌM; trang cửa hàng top 10 + Show more; ảnh bài viết (ảnh hãng → ảnh miễn phí đúng chủ đề → ảnh bìa); chặn bài trùng; logo dự phòng; dòng ủng hộ trong popup |
 | 2.14.0 | 30/11/2026 | Get Code hiện mã trước; Copy báo đúng; Verified trung thực; /go/ an toàn hơn; Settings + Tracking Mode; Data Layer dcn_v1. Xem `dcenova-coupons/readme.txt` |

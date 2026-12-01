@@ -297,6 +297,10 @@ function dcn_tracking_marker() {
  * affiliate program (main Google Sheet tab); '' = added by hand.
  */
 function dcn_offer_origin( $coupon_id ) {
+	// 2.14.2: the owner's own Sheet code comes first (one offer can carry several marks).
+	if ( get_post_meta( $coupon_id, '_dcn_sheet', true ) ) {
+		return 'partner';
+	}
 	if ( get_post_meta( $coupon_id, '_dcn_claude', true ) ) {
 		return 'claude';
 	}
@@ -305,9 +309,6 @@ function dcn_offer_origin( $coupon_id ) {
 	}
 	if ( get_post_meta( $coupon_id, '_dcn_net', true ) ) {
 		return 'network';
-	}
-	if ( get_post_meta( $coupon_id, '_dcn_sheet', true ) ) {
-		return 'partner';
 	}
 	return '';
 }

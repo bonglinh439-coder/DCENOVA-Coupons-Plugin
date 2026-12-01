@@ -14,7 +14,8 @@
  *   NGÀY KIỂM   date last seen on the store's site (shown as "Found on ...'s website <date>")
  *   HẾT HẠN     expiry date (optional)
  *   KHU VỰC     region (optional)
- *   TRẠNG THÁI  "đang chạy" (live) / "hết" (gone -> taken off the site, kept as a draft)
+ *   TRẠNG THÁI  "đang chạy" (live) / "hết" (ended -> 2.14.2: moves to "recently expired offers" at the bottom of the
+ *               store page; a row removed from the tab is taken off the site as a draft)
  * A row removed from the tab = the offer is taken off the site (draft). Nothing is ever deleted.
  * The owner's own partner code always wins: a row with the same code for the same store is skipped.
  *
@@ -181,7 +182,7 @@ function dcn_claude_offers_sync() {
 		$found  = get_posts(
 			array(
 				'post_type'      => 'dcn_coupon',
-				'post_status'    => array( 'publish', 'draft', 'pending' ),
+				'post_status'    => array( 'publish', 'draft', 'pending', 'trash' ),
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'meta_key'       => '_dcn_claude_key', // phpcs:ignore WordPress.DB.SlowDBQuery
@@ -194,22 +195,42 @@ function dcn_claude_offers_sync() {
 		$desc  = '' !== $row['desc'] ? $row['desc'] : sprintf( 'Found on %s\'s official website. Apply it at checkout to confirm it works for your order.', $name );
 		$title = sanitize_text_field( $row['title'] );
 		if ( $found ) {
-			$id = (int) $found[0];
+			$id     = (int) $found[0];
+			$status = get_post_status( $id );
+			// 2.14.2: never touch an offer the owner deleted, or one that became the owner's own Sheet code.
+			if ( 'trash' === $status ) {
+				++$sum['skipped'];
+				continue;
+			}
+			if ( get_post_meta( $id, '_dcn_sheet', true ) ) {
+				delete_post_meta( $id, '_dcn_claude' );
+				delete_post_meta( $id, '_dcn_claude_key' );
+				++$sum['skipped'];
+				continue;
+			}
 			if ( $gone ) {
-				if ( 'publish' === get_post_status( $id ) ) {
-					wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+				// 2.14.2: ended offers stay on the store page, in "recently expired offers" (like the owner's codes).
+				$exp = (string) get_post_meta( $id, '_dcn_expiry', true );
+				if ( 'publish' === $status && ( '' === $exp || $exp >= dcn_today() ) ) {
+					update_post_meta( $id, '_dcn_expiry', dcn_add_days( dcn_today(), -1 ) );
+					update_post_meta( $id, '_dcn_claude_ended', 1 );
 					++$sum['off'];
 				}
 				continue;
 			}
-			wp_update_post(
-				array(
-					'ID'           => $id,
-					'post_title'   => $title,
-					'post_content' => wp_kses_post( $desc ),
-					'post_status'  => 'publish',
-				)
+			delete_post_meta( $id, '_dcn_claude_ended' );
+			$upd = array(
+				'ID'           => $id,
+				'post_title'   => $title,
+				'post_content' => wp_kses_post( $desc ),
 			);
+			// Back on the site only if this sync took it off. Codes hidden after "did not work" votes (pending)
+			// and offers the owner put to draft stay as they are.
+			if ( 'draft' === $status && get_post_meta( $id, '_dcn_claude_off', true ) ) {
+				$upd['post_status'] = 'publish';
+				delete_post_meta( $id, '_dcn_claude_off' );
+			}
+			wp_update_post( $upd );
 			++$sum['updated'];
 		} else {
 			if ( $gone ) {
@@ -243,9 +264,19 @@ function dcn_claude_offers_sync() {
 		update_post_meta( $id, '_dcn_expiry', dcn_parse_date( $row['expiry'] ) );
 		$checked = dcn_parse_date( '' !== $row['checked'] ? $row['checked'] : $row['found'] );
 		update_post_meta( $id, '_dcn_verified', $checked ? $checked : dcn_today() );
-		delete_post_meta( $id, '_dcn_verify_src' );
 	}
 	// Offers no longer in the tab: off the site (kept as drafts).
+	// 2.14.2: same safety as the main sheet - a half-empty download never takes Claude's offers off.
+	$live_count = count( get_posts( array( 'post_type' => 'dcn_coupon', 'post_status' => 'publish', 'posts_per_page' => 500, 'fields' => 'ids', 'meta_key' => '_dcn_claude', 'meta_value' => '1' ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+	if ( count( $seen ) < (int) floor( $live_count * 0.5 ) ) {
+		$sum['errors'][] = 'The MÃ CLAUDE TÌM tab has far fewer offers than the site (' . count( $seen ) . ' / ' . $live_count . ') - nothing was taken off. Check the tab.';
+		dcn_unlock( 'claude_offers' );
+		update_option( 'dcn_claude_offers_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
+		if ( $sum['new'] || $sum['updated'] ) {
+			dcn_bump_cache_version();
+		}
+		return $sum;
+	}
 	$live = get_posts(
 		array(
 			'post_type'      => 'dcn_coupon',
@@ -257,8 +288,12 @@ function dcn_claude_offers_sync() {
 		)
 	);
 	foreach ( $live as $id ) {
+		if ( get_post_meta( $id, '_dcn_sheet', true ) ) {
+			continue; // the owner's own code now - not Claude's to take off.
+		}
 		if ( ! in_array( (string) get_post_meta( $id, '_dcn_claude_key', true ), $seen, true ) ) {
 			wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+			update_post_meta( $id, '_dcn_claude_off', 1 );
 			++$sum['off'];
 		}
 	}

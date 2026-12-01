@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.1
+Stable tag: 2.14.2
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,16 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.2 =
+Fixes found in the review of 2.14.1, and the owner's decisions of 01/12:
+* "Did it work?" votes no longer hide a code by themselves (shoppers may apply a code wrongly). After 3 "No" votes (more No than Yes) the code stays on the site and the CẢNH BÁO report shows "CODE REPORTED"; Claude checks it on the store's site and decides. The report goes away when the code is checked again, expires, goes offline, or after 7 days.
+* MÃ CLAUDE TÌM rows marked "hết" now move to "recently expired offers" at the bottom of the store page (like your own codes with a HẾT HẠN date); the store's other codes and deals stay. A row removed from the tab is still taken off the site (draft). An offer you put back to draft, or deleted, is not put back or created again.
+* Article pictures: once a week, a stand-in picture (the drawn cover, or a picture you set by hand because none was found) is replaced by a real one - the brand's own picture, else a free topic photo - when one is found; otherwise it stays. Your file stays in the Media Library. Write "giữ" in the TỪ KHOÁ ẢNH cell to keep an article's picture as it is.
+* When a code Claude found is also in your own Google Sheet, it counts as your code (DCENOVA Code, always Verified) and Claude's sync no longer changes it or takes it off.
+* Safety like the main sheet: when the MÃ CLAUDE TÌM tab comes back with less than half of Claude's offers (a bad download, rows deleted by mistake), nothing is taken off and the CẢNH BÁO report says so.
+* An offer you mark as checked by hand keeps its "Verified" date when Claude's sync updates it.
+* Older articles without a picture are tried once a day (3 per run), also when the server cannot draw covers. Photo searches are kept 24 hours (Pixabay asks for this).
+
 = 2.14.1 =
 * Verified badge by source: offers you checked by hand (30 days); your own partner codes from the Google Sheet (always, with the new green "DCENOVA Code" label); offers seen on the store's own website by Claude or by the site (14 days); offers listed by an affiliate network (14 days). The line under each offer says where it comes from: "Official partner code", "Found on {Store}'s website {date}. Apply it at checkout to confirm.", "Seen on store site", "Listed by {network}".
 * New Google Sheet tab "MÃ CLAUDE TÌM" (default tab id 1008, or its own link on Stores > Google Sheet Sync): codes, deals and free shipping Claude found on each store's own website. Rows marked "hết" or removed are taken off the site (kept as drafts). Your own partner code always wins over a row with the same code. Unusable lines appear in the CẢNH BÁO report.

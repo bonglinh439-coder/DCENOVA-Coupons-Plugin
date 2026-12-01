@@ -280,17 +280,55 @@ function dcn_maybe_hide_by_votes( $id, $vote, $ip ) {
 	update_post_meta( $id, $key, (int) get_post_meta( $id, $key, true ) + 1 );
 	$down = (int) get_post_meta( $id, '_dcn_recent_down', true );
 	$up   = (int) get_post_meta( $id, '_dcn_recent_up', true );
-	if ( 'down' === $vote && $down >= (int) apply_filters( 'dcn_hide_after_no_votes', 3 ) && $down > $up && 'code' === dcn_coupon_type( $id ) ) {
-		wp_update_post(
-			array(
-				'ID'          => $id,
-				'post_status' => 'pending',
-			)
-		);
-		update_post_meta( $id, '_dcn_note', 'Hidden on ' . dcn_today() . ': ' . $down . ' shoppers said the code did not work (' . $up . ' said it did). Test it, then Publish.' );
-		update_post_meta( $id, '_dcn_hidden_reason', 'votes' );
-		dcn_bump_cache_version();
+	// 2.14.2: votes never hide an offer by themselves (shoppers may apply a code wrongly). The offer stays on the site
+	// and goes to the CẢNH BÁO report as "CODE REPORTED"; Claude checks it on the store's site and decides.
+	if ( 'down' === $vote && $down >= (int) apply_filters( 'dcn_hide_after_no_votes', 3 ) && $down > $up && 'code' === dcn_coupon_type( $id ) && ! get_post_meta( $id, '_dcn_reported', true ) ) {
+		update_post_meta( $id, '_dcn_reported', dcn_today() );
+		update_post_meta( $id, '_dcn_reported_votes', $down . '/' . $up );
 	}
+}
+
+/**
+ * 2.14.2: codes shoppers reported, for the CẢNH BÁO report. A report is shown for 7 days (Claude checks it in that time),
+ * or until the offer is checked again (newer "last checked" date), expires or goes offline. Then the count starts again.
+ */
+function dcn_reported_codes_report_rows() {
+	$rows = array();
+	$ids  = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => array( 'publish', 'draft', 'pending' ),
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_reported', // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $ids as $id ) {
+		$day     = (string) get_post_meta( $id, '_dcn_reported', true );
+		$checked = (string) get_post_meta( $id, '_dcn_verified', true );
+		$expiry  = (string) get_post_meta( $id, '_dcn_expiry', true );
+		$done    = 'publish' !== get_post_status( $id ) || ( '' !== $checked && $checked > $day ) || ( '' !== $expiry && $expiry < dcn_today() ) || $day < dcn_add_days( dcn_today(), -7 );
+		if ( $done ) {
+			delete_post_meta( $id, '_dcn_reported' );
+			delete_post_meta( $id, '_dcn_reported_votes' );
+			delete_post_meta( $id, '_dcn_recent_down' );
+			delete_post_meta( $id, '_dcn_recent_up' );
+			continue;
+		}
+		$sid    = (int) get_post_meta( $id, '_dcn_store_id', true );
+		$origin = function_exists( 'dcn_offer_origin' ) ? dcn_offer_origin( $id ) : '';
+		$whose  = array(
+			'partner' => 'YOUR code (Google Sheet) - only you can see it in the affiliate dashboard',
+			'claude'  => 'found by Claude (MÃ CLAUDE TÌM tab)',
+		);
+		$rows[] = array(
+			'CODE REPORTED',
+			get_the_title( $sid ),
+			(string) get_post_meta( $sid, '_dcn_website', true ),
+			html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ) . ' - code ' . get_post_meta( $id, '_dcn_code', true ) . ' - ' . get_post_meta( $id, '_dcn_reported_votes', true ) . ' shoppers said No/Yes since ' . $day . ' - ' . ( $whose[ $origin ] ?? 'added on the site' ) . '. Still on the site: check it, then decide.',
+		);
+	}
+	return $rows;
 }
 
 /* Publishing an offer again starts a fresh count. */
