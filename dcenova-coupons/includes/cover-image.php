@@ -219,8 +219,11 @@ function dcn_mark_picture( $post_id, $att_id, $src ) {
 
 /* ---------- 2.14.1: free topic photo (Pixabay, then Openverse) ---------- */
 
-/** What to search for: the TỪ KHOÁ ẢNH cell, else the event, else the store category, else the title. */
-function dcn_article_image_query( $post_id ) {
+/**
+ * What to search for: the TỪ KHOÁ ẢNH cell, else the event, else the store category, else (only when $from_title)
+ * words of the title. Replacing a picture someone chose needs a solid topic, so the title is not used then.
+ */
+function dcn_article_image_query( $post_id, $from_title = true ) {
 	$q = trim( (string) get_post_meta( $post_id, '_dcn_image_query', true ) );
 	if ( dcn_picture_locked( $post_id ) ) {
 		$q = '';
@@ -258,6 +261,9 @@ function dcn_article_image_query( $post_id ) {
 		if ( $terms && ! is_wp_error( $terms ) ) {
 			return trim( preg_replace( '/[^a-z ]+/i', ' ', html_entity_decode( $terms[0]->name, ENT_QUOTES, 'UTF-8' ) ) ) . ' products';
 		}
+	}
+	if ( ! $from_title ) {
+		return '';
 	}
 	$t = strtolower( html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ) );
 	$t = preg_replace( '/\b(20\d\d|best|top|deals?|coupons?|codes?|promo|vs|guide|review|our|picks?|the|for|and|of|in|at|to|with|a|an)\b|[^a-z ]/', ' ', $t );
@@ -360,8 +366,8 @@ function dcn_openverse_search( $query ) {
 }
 
 /** Download a free photo for the article and make it the picture. Returns the attachment ID or 0. */
-function dcn_attach_topic_photo( $post_id ) {
-	$query = dcn_article_image_query( $post_id );
+function dcn_attach_topic_photo( $post_id, $from_title = true ) {
+	$query = trim( mb_substr( dcn_article_image_query( $post_id, $from_title ), 0, 90 ) ); // Pixabay: 100 characters at most.
 	if ( '' === $query ) {
 		return 0;
 	}
@@ -376,16 +382,17 @@ function dcn_attach_topic_photo( $post_id ) {
 		if ( in_array( (string) $c['id'], $used, true ) || ! dcn_valid_target_url( $c['url'] ) ) {
 			continue;
 		}
-		if ( ++$tries > 4 ) {
+		if ( ++$tries > 3 ) {
 			break;
 		}
-		$tmp = download_url( $c['url'], 20 );
+		$tmp = download_url( $c['url'], 15 );
 		if ( is_wp_error( $tmp ) ) {
 			continue;
 		}
 		$mime = wp_get_image_mime( $tmp );
 		$dims = @getimagesize( $tmp ); // phpcs:ignore
-		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) || ! $dims || (int) $dims[0] < 1000 || $dims[0] < $dims[1] ) {
+		// 900 px: Openverse often serves a 960 px copy of large photos (enough for a featured image).
+		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) || ! $dims || (int) $dims[0] < 900 || $dims[0] < $dims[1] ) {
 			wp_delete_file( $tmp );
 			continue;
 		}
@@ -470,7 +477,11 @@ function dcn_cover_backfill() {
 			),
 		)
 	);
+	$start = microtime( true );
 	foreach ( $ids as $id ) {
+		if ( microtime( true ) - $start > 60 ) {
+			break;
+		}
 		update_post_meta( $id, '_dcn_pic_tried', dcn_today() );
 		dcn_article_picture( $id );
 	}
@@ -504,7 +515,11 @@ function dcn_cover_upgrade() {
 			),
 		)
 	);
+	$start = microtime( true );
 	foreach ( $ids as $id ) {
+		if ( microtime( true ) - $start > 60 ) {
+			break; // the rest next hour (the hourly batch has other jobs too).
+		}
 		update_post_meta( $id, '_dcn_cover_retry', dcn_today() );
 		if ( dcn_picture_locked( $id ) ) {
 			continue;
@@ -516,12 +531,16 @@ function dcn_cover_upgrade() {
 			continue; // already a real picture found by this process.
 		}
 		$brand = function_exists( 'dcn_guide_fallback_image_id' ) ? (int) dcn_guide_fallback_image_id( $id ) : 0;
-		if ( $brand && $brand !== $old ) {
+		if ( $brand && $brand === $old ) {
+			dcn_mark_picture( $id, $old, 'brand' ); // already the brand's own picture (set by an older version).
+			continue;
+		}
+		if ( $brand ) {
 			set_post_thumbnail( $id, $brand );
 			dcn_mark_picture( $id, $brand, 'brand' );
 		} else {
 			delete_post_thumbnail( $id );
-			if ( ! dcn_attach_topic_photo( $id ) ) {
+			if ( ! dcn_attach_topic_photo( $id, 'owner' !== $src ) ) {
 				set_post_thumbnail( $id, $old ); // nothing better: keep the current picture.
 				continue;
 			}

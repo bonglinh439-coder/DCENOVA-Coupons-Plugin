@@ -1,6 +1,6 @@
 {
-  "version": "2.14.2",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.2.zip",
-  "sha256": "f711a7352b05c9ed5a1e45246aadd3572cc56da8a2976b6584954ba85d399954",
-  "notes": "2.14.2: 'Did it work?' votes no longer hide codes - reported codes go to CẢNH BÁO for Claude to check. Claude rows marked 'hết' move to recently expired offers. Stand-in article pictures are replaced weekly by a real one when found ('giữ' keeps). Safety for a half-empty Claude tab. Your own Sheet codes always win."
+  "version": "2.14.3",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.3.zip",
+  "sha256": "c495fc227cdc7f4ba9dc588ea893f6fd92e71a0de71e2b9bcc30c4e1d26f7675",
+  "notes": "2.14.3 (includes 2.14.1 + 2.14.2): Verified by source + DCENOVA Code label; MÃ CLAUDE TÌM tab; store pages top 10 + Show more; article pictures (brand image, free topic photo, drawn cover); 'Did it work?' votes report codes instead of hiding them; no duplicate articles; logo fallback. 2.14.3: Openverse photos accepted from 900 px, brand pictures kept, owner pictures replaced only by a clear-topic photo, picture jobs limited to 60 s per run."
 }

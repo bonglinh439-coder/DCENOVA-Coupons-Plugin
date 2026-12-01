@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.2
+Stable tag: 2.14.3
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,13 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.3 =
+Found in the last check before installing (rehearsed: 2.14.0 site with real-like data, updated with "Update now", every page opened, hourly jobs run, no PHP warning):
+* Free photos from Openverse were almost all refused: Openverse often serves a 960 px copy of large photos, and the check asked for 1000 px. Now 900 px is enough.
+* Articles whose picture is already the brand's own picture (set by an older version) keep it - it is no longer swapped for a free photo.
+* A picture you set by hand is replaced only by the brand's picture, or by a photo of a clear topic (TỪ KHOÁ ẢNH cell, event or store category) - never by a photo guessed from title words.
+* The picture jobs stop after 60 seconds per run (the rest the next hour), so the hourly checks never run out of time on the server. At most 3 photo downloads per article.
+
 = 2.14.2 =
 Fixes found in the review of 2.14.1, and the owner's decisions of 01/12:
 * "Did it work?" votes no longer hide a code by themselves (shoppers may apply a code wrongly). After 3 "No" votes (more No than Yes) the code stays on the site and the CẢNH BÁO report shows "CODE REPORTED"; Claude checks it on the store's site and decides. The report goes away when the code is checked again, expires, goes offline, or after 7 days.
