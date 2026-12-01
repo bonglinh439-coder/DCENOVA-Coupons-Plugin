@@ -741,3 +741,57 @@ function dcn_lock( $name, $ttl = 300 ) {
 function dcn_unlock( $name ) {
 	delete_option( 'dcn_lock_' . $name );
 }
+
+/*
+ * 2.14.5: the Google Sheet is the source of truth. When a code, a store link, an expiry date or what is published
+ * really changes (from the Sheet, the MÃ CLAUDE TÌM tab, an article or by hand), the LiteSpeed page cache is emptied
+ * once at the end of the request, so visitors never see an old code on a cached page.
+ * WordPress fires updated_post_meta only when the value really changes, so a sync that changes nothing purges nothing.
+ */
+function dcn_note_content_change() {
+	$GLOBALS['dcn_content_changed'] = true;
+}
+add_action(
+	'updated_post_meta',
+	function ( $meta_id, $post_id, $key ) {
+		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_expiry', '_dcn_featured', '_dcn_website' ), true ) ) {
+			dcn_note_content_change();
+		}
+	},
+	10,
+	3
+);
+add_action(
+	'added_post_meta',
+	function ( $meta_id, $post_id, $key ) {
+		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url' ), true ) ) {
+			dcn_note_content_change();
+		}
+	},
+	10,
+	3
+);
+add_action(
+	'transition_post_status',
+	function ( $new, $old, $post ) {
+		if ( $new !== $old && in_array( $post->post_type, array( 'dcn_coupon', 'dcn_store', 'post' ), true ) && ( 'publish' === $new || 'publish' === $old ) ) {
+			dcn_note_content_change();
+		}
+	},
+	10,
+	3
+);
+add_action( 'post_updated', function ( $post_id, $after, $before ) {
+	if ( 'dcn_coupon' === $after->post_type && 'publish' === $after->post_status && ( $after->post_title !== $before->post_title || $after->post_content !== $before->post_content ) ) {
+		dcn_note_content_change();
+	}
+}, 10, 3 );
+add_action( 'shutdown', 'dcn_purge_page_cache_if_changed', 1 );
+function dcn_purge_page_cache_if_changed() {
+	if ( empty( $GLOBALS['dcn_content_changed'] ) ) {
+		return;
+	}
+	$GLOBALS['dcn_content_changed'] = false;
+	do_action( 'litespeed_purge_all' ); // LiteSpeed Cache (does nothing when the plugin is not installed).
+	update_option( 'dcn_last_cache_purge', current_time( 'mysql' ), false );
+}

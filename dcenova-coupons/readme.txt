@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.4
+Stable tag: 2.14.5
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.5 =
+* The Google Sheet is the source of truth: when a code, a store link, a website, an expiry date or what is published really changes (from the Sheet, the MÃ CLAUDE TÌM tab, an article or by hand), the LiteSpeed page cache is emptied once, so visitors never see an old code on a saved page. A sync that changes nothing empties nothing. Links through /go/ always used the current link; now the codes shown on pages follow at once too.
+
 = 2.14.4 =
 Found by checking all 225 live store pages after installing 2.14.3:
 * When you change a code in the Google Sheet (MÃ COUPON), the offer's text no longer keeps saying "Use code <old code>": it now shows the new code (4 stores had this: Jesus Canvas, Venalisa, Trueseamoss, Lacemade).
