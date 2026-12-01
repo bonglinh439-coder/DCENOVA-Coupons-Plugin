@@ -47,6 +47,13 @@ function dcn_handle_redirect() {
 
 	// One place decides where the link leads (the buttons on the pages use the same answer).
 	$r      = dcn_resolve_target( 'c' === $kind ? 'c' : 's', $id );
+	// 2.14.7: the store left the Sheet (its link no longer works or pays): old /go/ links go to its current page or
+	// the store list, never to the old affiliate link.
+	$gone_store = ! empty( $r['store_id'] ) ? (int) $r['store_id'] : ( 's' === $kind ? $id : 0 );
+	if ( $gone_store && get_post_meta( $gone_store, '_dcn_orphan_off', true ) && 'publish' !== get_post_status( $gone_store ) && function_exists( 'dcn_orphan_target_url' ) ) {
+		wp_safe_redirect( dcn_orphan_target_url( $gone_store ), 302, 'DCENOVA' );
+		exit;
+	}
 	$target = $r['url'];
 	if ( $target ) {
 		$target = (string) apply_filters( 'dcn_redirect_target', $target, $kind, $id ); // SubID is added here (extras.php).

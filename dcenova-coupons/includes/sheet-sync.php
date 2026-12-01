@@ -154,9 +154,11 @@ function dcn_sheet_rows( $csv_url ) {
 		++$line;
 		$get  = function ( $f ) use ( $col, $cells ) {
 			// 2.13.4: drop invisible characters (zero-width spaces, BOM) that sneak in when names are copy-pasted.
-			return isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) preg_replace( '/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{00AD}]/u', '', (string) $cells[ $col[ $f ] ] ) ) : '';
+			// 2.14.7: a no-break space counts as a space, and runs of spaces become one.
+			return isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) preg_replace( '/[ \x{00A0}]{2,}|\x{00A0}/u', ' ', (string) preg_replace( '/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{00AD}]/u', '', (string) $cells[ $col[ $f ] ] ) ) ) : '';
 		};
 		$name = $get( 'store_name' );
+		$raw_name = isset( $col['store_name'], $cells[ $col['store_name'] ] ) ? (string) $cells[ $col['store_name'] ] : '';
 		if ( '' === $name ) {
 			continue;
 		}
@@ -175,6 +177,7 @@ function dcn_sheet_rows( $csv_url ) {
 			'affiliate_link' => $link,
 			'coupon_code'    => $code,
 			'line'           => $line,
+			'name_dirty'     => '' !== $name && $raw_name !== $name, // 2.14.7: spaces or invisible characters were removed
 		);
 		foreach ( array( 'category', 'store_website', 'region', 'expiry_date', 'description' ) as $f ) {
 			if ( '' !== $get( $f ) ) {
@@ -226,22 +229,59 @@ function dcn_sheet_sync( $fetch_now = true ) {
 	$cat_seen     = array();
 	$new_ids   = array();
 	$name_link    = array(); // 2.14.6: first LINK REF seen for each TÊN DỰ ÁN
+	$GLOBALS['dcn_loose_map'] = null;
+	$sheet_loose  = array(); // 2.14.7: every name in the Sheet, compared loosely
+	foreach ( $rows as $one ) {
+		$sheet_loose[ dcn_loose_name( $one['store_name'] ) ] = true;
+	}
 	$dupes        = array();
+	$name_issues  = array(); // 2.14.7: TÊN DỰ ÁN that look wrong (reported, never changed by the web)
 	foreach ( $rows as $row ) {
 		// 2.14.6: two rows with the same TÊN DỰ ÁN share one store page. A later row with ANOTHER link must not
 		// overwrite the first row's link (commission would go to the wrong program): skip it and report it.
-		$name_key = strtolower( trim( remove_accents( wp_specialchars_decode( sanitize_text_field( $row['store_name'] ) ) ) ) );
+		// 2.14.7: compared without spaces, capitals and punctuation ("WISKII" = "Wiskii."), like the store-name matching.
+		$name_key = dcn_loose_name( $row['store_name'] );
+		if ( '' === $name_key ) {
+			$name_key = strtolower( trim( $row['store_name'] ) );
+		}
 		$link_now = dcn_clean_url( (string) $row['affiliate_link'] );
 		if ( isset( $name_link[ $name_key ] ) ) {
 			if ( '' !== $link_now && '' !== $name_link[ $name_key ] && $link_now !== $name_link[ $name_key ] ) {
 				$dupes[] = array( 'line' => $row['line'], 'name' => sanitize_text_field( $row['store_name'] ), 'network' => trim( preg_replace( '/^Network:\s*/i', '', sanitize_text_field( (string) ( $row['note'] ?? '' ) ) ) ) );
 				$sum['errors'][] = 'Row ' . $row['line'] . ': "' . $row['store_name'] . '" is already on row with another LINK REF - skipped (rename one of them).';
+				$dupe_store = dcn_find_post_by_title( 'dcn_store', sanitize_text_field( $row['store_name'] ) );
+				if ( $dupe_store ) {
+					$sheet_stores[ $dupe_store ] = true;
+				}
 				continue;
 			}
 		} else {
 			$name_link[ $name_key ] = $link_now;
 		}
 		$existing = dcn_find_post_by_title( 'dcn_store', sanitize_text_field( $row['store_name'] ) );
+		// 2.14.7: the Sheet decides the store's name. A small correction of TÊN DỰ ÁN (spaces, capitals, a dot, an
+		// invisible character copied with the name) renames the same page: same address, logo and history.
+		if ( ! $existing ) {
+			$existing = dcn_store_by_loose_name( $row['store_name'] );
+		}
+		// 2.14.7: report names that look mistyped, so the owner can fix the Sheet.
+		$check_site = ! empty( $row['store_website'] ) ? $row['store_website'] : ( $existing ? (string) get_post_meta( $existing, '_dcn_website', true ) : '' );
+		$issue      = dcn_sheet_name_issue( $row['store_name'], $check_site, ! empty( $row['name_dirty'] ) );
+		// A mistyped name ("Lacemdae" for lacemade.com) keeps using the store's page (same address, so ads keep
+		// working) instead of making a new page - only when exactly one page has that website and no other row owns it.
+		if ( ! $existing && 'site' === $issue ) {
+			$existing = dcn_store_by_site_unclaimed( $check_site, $sheet_loose );
+		}
+		// ...and when the name is corrected again, the page that carried the wrong name is found by its earlier name.
+		if ( ! $existing ) {
+			$existing = dcn_store_by_prev_name( $row['store_name'], $sheet_loose );
+		}
+		if ( $existing ) {
+			dcn_store_follow_sheet_name( $existing, $row['store_name'] );
+		}
+		if ( $issue ) {
+			$name_issues[] = array( 'line' => $row['line'], 'name' => sanitize_text_field( $row['store_name'] ), 'site' => $check_site, 'issue' => $issue );
+		}
 		// Website: an explicit WEBSITE column wins; otherwise take the link's domain, only for stores that have none.
 		if ( empty( $row['store_website'] ) && ( ! $existing || ! get_post_meta( $existing, '_dcn_website', true ) ) && $row['affiliate_link'] ) {
 			$host = preg_replace( '#^www\.#', '', (string) wp_parse_url( $row['affiliate_link'], PHP_URL_HOST ) );
@@ -290,6 +330,9 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		$r = dcn_import_row( $row, true, 'publish' );
 		if ( is_wp_error( $r ) ) {
 			$sum['errors'][] = 'Row ' . $line . ': ' . $r->get_error_message();
+			if ( $existing ) {
+				$sheet_stores[ $existing ] = true; // 2.14.7: a row with a mistake is still in the Sheet - never hide its page for that
+			}
 			continue;
 		}
 		$sum['stores']  += $r['stores'];
@@ -339,6 +382,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 	}
 	update_option( 'dcn_sheet_store_ids', array_map( 'intval', array_keys( $sheet_stores ) ), false );
 	update_option( 'dcn_sheet_dupes', $dupes, false );
+	update_option( 'dcn_sheet_name_issues', $name_issues, false );
 	// 2.14.6: store pages that are no longer in the Sheet (renamed or removed rows) are hidden; visitors of the old
 	// address go to the store's current page (same website) or to the store list. Same safety as above.
 	if ( count( $keep ) >= max( 1, (int) floor( count( $rows ) * 0.5 ) ) && count( $sheet_stores ) >= 10 ) {
@@ -635,10 +679,14 @@ function dcn_orphan_store_redirect() {
 	if ( ! $old ) {
 		return;
 	}
-	$to     = get_post_meta( $old[0], '_dcn_redirect_to', true );
-	$target = ( is_numeric( $to ) && 'publish' === get_post_status( (int) $to ) ) ? get_permalink( (int) $to ) : home_url( '/stores/' );
-	wp_safe_redirect( $target, 301, 'DCENOVA' );
+	wp_safe_redirect( dcn_orphan_target_url( $old[0] ), 301, 'DCENOVA' );
 	exit;
+}
+
+/** Where visitors of a hidden store go: its current page (same website) if live, else the store list. */
+function dcn_orphan_target_url( $store_id ) {
+	$to = get_post_meta( $store_id, '_dcn_redirect_to', true );
+	return ( is_numeric( $to ) && 'publish' === get_post_status( (int) $to ) ) ? get_permalink( (int) $to ) : home_url( '/stores/' );
 }
 
 /** Report rows: pages hidden in the last 14 days, and Sheet rows skipped as duplicate names. */
@@ -658,12 +706,152 @@ function dcn_sheet_owner_report_rows() {
 		if ( (string) get_post_meta( $id, '_dcn_orphan', true ) < dcn_add_days( dcn_today(), -14 ) ) {
 			continue;
 		}
-		$to     = get_post_meta( $id, '_dcn_redirect_to', true );
-		$where  = is_numeric( $to ) ? get_permalink( (int) $to ) : home_url( '/stores/' );
+		$where  = dcn_orphan_target_url( $id );
 		$rows[] = array( 'STORE NOT IN SHEET', get_the_title( $id ), home_url( '/store/' . get_post_field( 'post_name', $id ) . '/' ), 'Page hidden on ' . get_post_meta( $id, '_dcn_orphan', true ) . ' (no row in the Sheet any more). Its old address now goes to ' . $where . '. Do not run ads to the old address. Add the row back to the Sheet to show it again.' );
+	}
+	foreach ( (array) get_option( 'dcn_sheet_name_issues', array() ) as $d ) {
+		$why    = 'spaces' === $d['issue']
+			? 'Sheet row ' . (int) $d['line'] . ': TÊN DỰ ÁN had extra spaces or invisible characters. The web removed them and shows "' . $d['name'] . '" - please fix the cell too.'
+			: 'Sheet row ' . (int) $d['line'] . ': TÊN DỰ ÁN "' . $d['name'] . '" does not look like the store website ' . $d['site'] . ' - check the spelling (or the WEBSITE column).';
+		$rows[] = array( 'NAME CHECK', $d['name'], (string) $d['site'], $why );
 	}
 	foreach ( (array) get_option( 'dcn_sheet_dupes', array() ) as $d ) {
 		$rows[] = array( 'DUPLICATE NAME', $d['name'], '', 'Sheet row ' . (int) $d['line'] . ' has the same TÊN DỰ ÁN as an earlier row but another LINK REF' . ( $d['network'] ? ' (' . $d['network'] . ')' : '' ) . '. It was skipped so it does not overwrite the other link. Rename it, e.g. "' . $d['name'] . ' ' . ( $d['network'] ? $d['network'] : 'NETWORK' ) . '".' );
 	}
 	return $rows;
+}
+
+/* ---------- 2.14.7: store names follow the Sheet ---------- */
+
+/** Name for comparing: no accents, invisible characters, entities, spaces or punctuation; lower case. */
+function dcn_loose_name( $name ) {
+	$name = html_entity_decode( (string) $name, ENT_QUOTES, 'UTF-8' );
+	$name = remove_accents( preg_replace( '/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{00AD}]/u', '', $name ) );
+	return strtolower( preg_replace( '/[^a-z0-9]+/i', '', $name ) );
+}
+
+/** The one store (any status but trash) whose name is the same as $name apart from spaces, capitals and punctuation. */
+function dcn_store_by_loose_name( $name ) {
+	$key = dcn_loose_name( $name );
+	if ( strlen( $key ) < 3 ) {
+		return 0;
+	}
+	$map = &$GLOBALS['dcn_loose_map']; // emptied at the start of every sync
+	if ( null === $map ) {
+		$map = array();
+		$ids = get_posts(
+			array(
+				'post_type'      => 'dcn_store',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+			)
+		);
+		foreach ( $ids as $id ) {
+			$map[ dcn_loose_name( get_post_field( 'post_title', $id ) ) ][] = (int) $id;
+		}
+	}
+	return ( isset( $map[ $key ] ) && 1 === count( $map[ $key ] ) ) ? $map[ $key ][0] : 0;
+}
+
+/** Make the store's title exactly the (cleaned) Sheet name. The address (slug) is kept. */
+function dcn_store_follow_sheet_name( $store_id, $sheet_name ) {
+	$clean = trim( preg_replace( '/\s+/u', ' ', str_replace( "\xC2\xA0", ' ', sanitize_text_field( $sheet_name ) ) ) );
+	$now   = (string) get_post_field( 'post_title', $store_id );
+	if ( '' === $clean || html_entity_decode( $now, ENT_QUOTES, 'UTF-8' ) === wp_specialchars_decode( $clean, ENT_QUOTES ) ) {
+		return false;
+	}
+	$prev   = array_values( array_unique( array_merge( array( dcn_loose_name( $now ) ), (array) get_post_meta( $store_id, '_dcn_prev_names', true ) ) ) );
+	update_post_meta( $store_id, '_dcn_prev_names', array_slice( array_filter( $prev ), 0, 5 ) );
+	wp_update_post( array( 'ID' => $store_id, 'post_title' => $clean ) );
+	$GLOBALS['dcn_loose_map'] = null;
+	if ( function_exists( 'dcn_note_content_change' ) ) {
+		dcn_note_content_change(); // the new name must show at once (page cache)
+	}
+	return true;
+}
+
+/**
+ * 2.14.7: does a TÊN DỰ ÁN look wrong? 'spaces' = extra spaces / invisible characters were cleaned;
+ * 'site' = no word of the name is in the website address (a typo such as "Lacemdae" for lacemade.com).
+ * Names that are written another way but clearly the same brand pass: "Design Within Reach" for dwr.com (first
+ * letters), "Full Shine Hair" for fullshine.net, "SEO bot" for seobotai.com.
+ */
+function dcn_sheet_name_issue( $name, $website, $dirty = false ) {
+	if ( $dirty ) {
+		return 'spaces';
+	}
+	$host = dcn_plain_host( $website );
+	if ( '' === $host ) {
+		return '';
+	}
+	$labels = array_filter( explode( '.', $host ), fn( $l ) => strlen( $l ) >= 2 && ! in_array( $l, array( 'com', 'net', 'org', 'co', 'io', 'ai', 'shop', 'store', 'us', 'uk', 'de', 'fr', 'in', 'ca', 'au', 'jp', 'it', 'za', 'ua', 'cn', 'vip', 'pro', 'so', 'app', 'www', 'en', 'sea', 'eu', 'example', 'test', 'local' ), true ) );
+	$site   = strtolower( preg_replace( '/[^a-z0-9]/i', '', implode( '', $labels ) ) );
+	$full   = dcn_loose_name( $name );
+	if ( '' === $site || strlen( $full ) < 2 ) {
+		return '';
+	}
+	if ( str_contains( $site, $full ) || str_contains( $full, $site ) ) {
+		return '';
+	}
+	$words    = preg_split( '/[^a-z0-9]+/', strtolower( remove_accents( html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ) ) ), -1, PREG_SPLIT_NO_EMPTY );
+	$initials = '';
+	foreach ( $words as $w ) {
+		$initials .= $w[0];
+		if ( strlen( $w ) >= 3 && ! in_array( $w, array( 'the', 'and', 'shop', 'store', 'official', 'company', 'with' ), true ) && str_contains( $site, $w ) ) {
+			return '';
+		}
+	}
+	if ( strlen( $initials ) >= 2 && str_contains( $site, $initials ) ) {
+		return '';
+	}
+	return 'site';
+}
+
+/** 2.14.7: the one store page (not in trash) with this website whose name is not used by any Sheet row, or 0. */
+function dcn_store_by_site_unclaimed( $website, $sheet_loose ) {
+	$host = dcn_plain_host( $website );
+	if ( '' === $host ) {
+		return 0;
+	}
+	$found = array();
+	$ids   = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( dcn_plain_host( get_post_meta( $id, '_dcn_website', true ) ) === $host && ! isset( $sheet_loose[ dcn_loose_name( get_post_field( 'post_title', $id ) ) ] ) && ! dcn_store_from_network( $id ) ) {
+			$found[] = (int) $id;
+		}
+	}
+	return 1 === count( $found ) ? $found[0] : 0;
+}
+
+/** 2.14.7: the one store page that had this name before (renamed by the Sheet) and whose current name no row uses, or 0. */
+function dcn_store_by_prev_name( $name, $sheet_loose ) {
+	$key = dcn_loose_name( $name );
+	if ( strlen( $key ) < 3 ) {
+		return 0;
+	}
+	$found = array();
+	$ids   = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_prev_names', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_compare'   => 'EXISTS',
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( in_array( $key, (array) get_post_meta( $id, '_dcn_prev_names', true ), true ) && ! isset( $sheet_loose[ dcn_loose_name( get_post_field( 'post_title', $id ) ) ] ) ) {
+			$found[] = (int) $id;
+		}
+	}
+	return 1 === count( $found ) ? $found[0] : 0;
 }

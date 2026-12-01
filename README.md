@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.14.7 | 01/12/2026 | Tên cửa hàng trên web luôn theo TÊN DỰ ÁN trong Sheet (sửa nhỏ vẫn giữ trang và địa chỉ cũ); tên có vẻ sai thì báo NAME CHECK, gõ sai vẫn giữ trang cũ; link /go/ của hãng đã gỡ không còn dẫn tới link affiliate cũ. Không đổi phần đo |
 | 2.14.6 | 01/12/2026 | Trang hãng không còn dòng nào trong Sheet thì tự ẩn, địa chỉ cũ tự chuyển (301) sang trang mới cùng website hoặc danh sách cửa hàng; 2 dòng trùng TÊN DỰ ÁN khác link không còn ghi đè link nhau (báo DUPLICATE NAME). Không đổi phần đo |
 | 2.14.5 | 01/12/2026 | Sheet là chuẩn: đổi mã/link/ngày hết hạn thì web xoá bộ nhớ trang LiteSpeed, khách thấy mã mới ngay. Không đổi phần đo |
 | 2.14.4 | 01/12/2026 | Đổi mã trong Sheet thì chữ mô tả đổi theo, bản sao mã cũ xuống mục hết hạn; "Kiểm tra lại" thấy bản mới ngay. Không đổi phần đo (GTM/GA4) |

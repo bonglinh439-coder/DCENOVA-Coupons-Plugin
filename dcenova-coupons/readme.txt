@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.6
+Stable tag: 2.14.7
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,15 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.7 =
+TÊN DỰ ÁN in the Sheet:
+* A small correction of a name (spaces, capitals, a dot, an invisible character) renames the same store page - same address, logo and history - instead of making a new page. The store's name on the web always follows the Sheet.
+* Names that look wrong are reported as "NAME CHECK": extra spaces or invisible characters (cleaned on the web), or a name that does not match the store website (a typo such as "Lacemdae" for lacemade.com). A mistyped name keeps using the store's existing page, so ads keep working until it is fixed.
+* Old /go/ links of a store that left the Sheet go to its current page or the store list, never to the old affiliate link.
+* Duplicate names are compared without spaces, capitals and punctuation.
+* The CẢNH BÁO report shows names as plain text (no "&#8217;").
+* Tracking unchanged.
+
 = 2.14.6 =
 The Google Sheet decides which store pages exist:
 * A store page that no Sheet row points to any more (a renamed or removed row) is hidden. Its old address sends visitors (301) to the store's current page when one has the same website, else to the store list, so an old link never lands on an outdated page. The CẢNH BÁO report lists these pages for 14 days as "STORE NOT IN SHEET". Add the row back to the Sheet and the page shows again. Safety: nothing is hidden when the Sheet comes back half empty. Stores made by an affiliate-network import are left alone.

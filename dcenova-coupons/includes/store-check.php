@@ -698,6 +698,8 @@ function dcn_owner_report_csv() {
 		fputcsv( $out, array( dcn_today(), 'ALL OK', '', '', 'Nothing needs a look today.' ) );
 	}
 	foreach ( $rows as $r ) {
+		// 2.14.7: plain text in the Sheet ("Physician's Choice", not "Physician&#8217;s Choice").
+		$r = array_map( fn( $v ) => html_entity_decode( (string) $v, ENT_QUOTES, 'UTF-8' ), $r );
 		fputcsv( $out, array_merge( array( dcn_today() ), $r ) );
 	}
 	fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions

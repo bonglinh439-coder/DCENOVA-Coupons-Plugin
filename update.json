@@ -1,6 +1,6 @@
 {
-  "version": "2.14.6",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.6.zip",
-  "sha256": "8d441ac920eee73399869d08939b471e25e85fe5ff7f3774df5fc08b85c8a78c",
-  "notes": "2.14.6: store pages that are no longer in the Google Sheet are hidden and their old address sends visitors (301) to the store's current page or the store list; two Sheet rows with the same name but different links no longer overwrite each other (reported as DUPLICATE NAME). Includes 2.14.5 (page cache emptied when a code, link or offer really changes) and 2.14.4. Tracking unchanged."
+  "version": "2.14.7",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.7.zip",
+  "sha256": "9282de4664713ae0f9ace6aad73ec67bbf2493853cf055e09f7ff603d08fa75d",
+  "notes": "2.14.7: store names follow the Google Sheet (a small correction keeps the same page and address); names that look wrong are reported (NAME CHECK) and a mistyped name keeps the store's page; old /go/ links of removed stores never lead to the old affiliate link. Includes 2.14.6 (stores no longer in the Sheet are hidden, old address redirects; duplicate names do not overwrite links), 2.14.5 and 2.14.4. Tracking unchanged."
 }
