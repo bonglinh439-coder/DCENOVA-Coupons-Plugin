@@ -1,6 +1,6 @@
 {
-  "version": "2.14.5",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.5.zip",
-  "sha256": "ea60711bffc9316d3bae5af2c7e9596f24b86fa209c0222990a3387a797125db",
-  "notes": "2.14.5: the Google Sheet is the source of truth - when a code, link, website, expiry or published offer really changes, the LiteSpeed page cache is emptied once so pages show the new code at once. Includes 2.14.4 (text follows the new code, old copies of an old code move to expired; Check again shows new versions at once). Tracking unchanged."
+  "version": "2.14.6",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.6.zip",
+  "sha256": "8d441ac920eee73399869d08939b471e25e85fe5ff7f3774df5fc08b85c8a78c",
+  "notes": "2.14.6: store pages that are no longer in the Google Sheet are hidden and their old address sends visitors (301) to the store's current page or the store list; two Sheet rows with the same name but different links no longer overwrite each other (reported as DUPLICATE NAME). Includes 2.14.5 (page cache emptied when a code, link or offer really changes) and 2.14.4. Tracking unchanged."
 }

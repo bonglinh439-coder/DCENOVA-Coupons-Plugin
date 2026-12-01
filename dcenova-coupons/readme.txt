@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.5
+Stable tag: 2.14.6
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,12 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.6 =
+The Google Sheet decides which store pages exist:
+* A store page that no Sheet row points to any more (a renamed or removed row) is hidden. Its old address sends visitors (301) to the store's current page when one has the same website, else to the store list, so an old link never lands on an outdated page. The CẢNH BÁO report lists these pages for 14 days as "STORE NOT IN SHEET". Add the row back to the Sheet and the page shows again. Safety: nothing is hidden when the Sheet comes back half empty. Stores made by an affiliate-network import are left alone.
+* Two Sheet rows with the same TÊN DỰ ÁN but a different LINK REF (the same brand on two networks) no longer overwrite each other's link: the later row is skipped and the report says "DUPLICATE NAME" - rename it, e.g. "WISKII Shopmy".
+* Tracking unchanged.
+
 = 2.14.5 =
 * The Google Sheet is the source of truth: when a code, a store link, a website, an expiry date or what is published really changes (from the Sheet, the MÃ CLAUDE TÌM tab, an article or by hand), the LiteSpeed page cache is emptied once, so visitors never see an old code on a saved page. A sync that changes nothing empties nothing. Links through /go/ always used the current link; now the codes shown on pages follow at once too.
 

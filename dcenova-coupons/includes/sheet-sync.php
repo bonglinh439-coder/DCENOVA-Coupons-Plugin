@@ -225,7 +225,22 @@ function dcn_sheet_sync( $fetch_now = true ) {
 	$sheet_stores = array();
 	$cat_seen     = array();
 	$new_ids   = array();
+	$name_link    = array(); // 2.14.6: first LINK REF seen for each TÊN DỰ ÁN
+	$dupes        = array();
 	foreach ( $rows as $row ) {
+		// 2.14.6: two rows with the same TÊN DỰ ÁN share one store page. A later row with ANOTHER link must not
+		// overwrite the first row's link (commission would go to the wrong program): skip it and report it.
+		$name_key = strtolower( trim( remove_accents( wp_specialchars_decode( sanitize_text_field( $row['store_name'] ) ) ) ) );
+		$link_now = dcn_clean_url( (string) $row['affiliate_link'] );
+		if ( isset( $name_link[ $name_key ] ) ) {
+			if ( '' !== $link_now && '' !== $name_link[ $name_key ] && $link_now !== $name_link[ $name_key ] ) {
+				$dupes[] = array( 'line' => $row['line'], 'name' => sanitize_text_field( $row['store_name'] ), 'network' => trim( preg_replace( '/^Network:\s*/i', '', sanitize_text_field( (string) ( $row['note'] ?? '' ) ) ) ) );
+				$sum['errors'][] = 'Row ' . $row['line'] . ': "' . $row['store_name'] . '" is already on row with another LINK REF - skipped (rename one of them).';
+				continue;
+			}
+		} else {
+			$name_link[ $name_key ] = $link_now;
+		}
 		$existing = dcn_find_post_by_title( 'dcn_store', sanitize_text_field( $row['store_name'] ) );
 		// Website: an explicit WEBSITE column wins; otherwise take the link's domain, only for stores that have none.
 		if ( empty( $row['store_website'] ) && ( ! $existing || ! get_post_meta( $existing, '_dcn_website', true ) ) && $row['affiliate_link'] ) {
@@ -285,6 +300,13 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			$sum['new'][] = get_the_title( $r['store_id'] );
 		}
 		$sheet_stores[ $r['store_id'] ] = true;
+		// 2.14.6: a store page hidden because it had left the Sheet is back in the Sheet: show it again.
+		if ( 'publish' !== get_post_status( $r['store_id'] ) && get_post_meta( $r['store_id'], '_dcn_orphan_off', true ) ) {
+			wp_update_post( array( 'ID' => $r['store_id'], 'post_status' => 'publish' ) );
+			delete_post_meta( $r['store_id'], '_dcn_orphan_off' );
+			delete_post_meta( $r['store_id'], '_dcn_orphan' );
+			delete_post_meta( $r['store_id'], '_dcn_redirect_to' );
+		}
 		if ( ! empty( $r['coupon_id'] ) ) {
 			$keep[ $r['coupon_id'] ] = true;
 			update_post_meta( $r['coupon_id'], '_dcn_sheet', 1 );
@@ -316,6 +338,12 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		}
 	}
 	update_option( 'dcn_sheet_store_ids', array_map( 'intval', array_keys( $sheet_stores ) ), false );
+	update_option( 'dcn_sheet_dupes', $dupes, false );
+	// 2.14.6: store pages that are no longer in the Sheet (renamed or removed rows) are hidden; visitors of the old
+	// address go to the store's current page (same website) or to the store list. Same safety as above.
+	if ( count( $keep ) >= max( 1, (int) floor( count( $rows ) * 0.5 ) ) && count( $sheet_stores ) >= 10 ) {
+		$sum['hidden'] = dcn_hide_orphan_stores( $sheet_stores );
+	}
 	if ( $new_ids ) {
 		delete_option( 'dcn_media_done' ); // let the background picture job look at the new stores
 	}
@@ -518,4 +546,124 @@ function dcn_sheet_summary( $l ) {
 function dcn_placeholder_title( $store ) {
 	$store = trim( wp_strip_all_tags( (string) $store ) );
 	return '' !== $store ? $store . ' Promo Code' : 'Promo Code';
+}
+
+/* ---------- 2.14.6: store pages that are no longer in the Sheet ---------- */
+
+/** Host of a URL without "www." (lower case), or ''. */
+function dcn_plain_host( $url ) {
+	return strtolower( preg_replace( '#^www\.#i', '', (string) wp_parse_url( (string) $url, PHP_URL_HOST ) ) );
+}
+
+/** Was this store made by an affiliate-network import (not the Sheet)? Those are left alone. */
+function dcn_store_from_network( $store_id ) {
+	foreach ( array_keys( (array) get_post_meta( $store_id ) ) as $key ) {
+		if ( 0 === strpos( $key, '_dcn_net_' ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Hide published store pages that no Sheet row points to any more. The old address keeps working: it sends visitors
+ * (301) to the store's current page when one has the same website, else to the store list.
+ *
+ * @param array $sheet_stores store_id => true for every store in the Sheet.
+ * @return int number of pages hidden now.
+ */
+function dcn_hide_orphan_stores( $sheet_stores ) {
+	$live = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+		)
+	);
+	// Safety: the Sheet must cover at least half of the published stores.
+	if ( count( $sheet_stores ) < (int) floor( count( $live ) * 0.5 ) ) {
+		return 0;
+	}
+	$by_host = array();
+	foreach ( array_keys( $sheet_stores ) as $sid ) {
+		$h = dcn_plain_host( get_post_meta( $sid, '_dcn_website', true ) );
+		if ( $h && ! isset( $by_host[ $h ] ) && 'publish' === get_post_status( $sid ) ) {
+			$by_host[ $h ] = (int) $sid;
+		}
+	}
+	$hidden = 0;
+	foreach ( $live as $id ) {
+		if ( isset( $sheet_stores[ $id ] ) || dcn_store_from_network( $id ) ) {
+			continue;
+		}
+		$h      = dcn_plain_host( get_post_meta( $id, '_dcn_website', true ) );
+		$target = ( $h && isset( $by_host[ $h ] ) ) ? $by_host[ $h ] : 0;
+		update_post_meta( $id, '_dcn_redirect_to', $target ? $target : 'stores' );
+		update_post_meta( $id, '_dcn_orphan', dcn_today() );
+		update_post_meta( $id, '_dcn_orphan_off', 1 );
+		wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+		++$hidden;
+	}
+	if ( $hidden ) {
+		dcn_bump_cache_version();
+	}
+	return $hidden;
+}
+
+/** Old address of a hidden store page → its current page (or the store list), permanent redirect. */
+add_action( 'template_redirect', 'dcn_orphan_store_redirect', 0 );
+function dcn_orphan_store_redirect() {
+	if ( is_admin() ) {
+		return;
+	}
+	$path = (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	if ( ! preg_match( '#/store/([^/]+)/?$#', $path, $m ) ) {
+		return;
+	}
+	$old = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'name'           => sanitize_title( rawurldecode( $m[1] ) ),
+			'post_status'    => 'draft',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_orphan_off', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	if ( ! $old ) {
+		return;
+	}
+	$to     = get_post_meta( $old[0], '_dcn_redirect_to', true );
+	$target = ( is_numeric( $to ) && 'publish' === get_post_status( (int) $to ) ) ? get_permalink( (int) $to ) : home_url( '/stores/' );
+	wp_safe_redirect( $target, 301, 'DCENOVA' );
+	exit;
+}
+
+/** Report rows: pages hidden in the last 14 days, and Sheet rows skipped as duplicate names. */
+function dcn_sheet_owner_report_rows() {
+	$rows = array();
+	$ids  = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => 'draft',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_orphan_off', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( (string) get_post_meta( $id, '_dcn_orphan', true ) < dcn_add_days( dcn_today(), -14 ) ) {
+			continue;
+		}
+		$to     = get_post_meta( $id, '_dcn_redirect_to', true );
+		$where  = is_numeric( $to ) ? get_permalink( (int) $to ) : home_url( '/stores/' );
+		$rows[] = array( 'STORE NOT IN SHEET', get_the_title( $id ), home_url( '/store/' . get_post_field( 'post_name', $id ) . '/' ), 'Page hidden on ' . get_post_meta( $id, '_dcn_orphan', true ) . ' (no row in the Sheet any more). Its old address now goes to ' . $where . '. Do not run ads to the old address. Add the row back to the Sheet to show it again.' );
+	}
+	foreach ( (array) get_option( 'dcn_sheet_dupes', array() ) as $d ) {
+		$rows[] = array( 'DUPLICATE NAME', $d['name'], '', 'Sheet row ' . (int) $d['line'] . ' has the same TÊN DỰ ÁN as an earlier row but another LINK REF' . ( $d['network'] ? ' (' . $d['network'] . ')' : '' ) . '. It was skipped so it does not overwrite the other link. Rename it, e.g. "' . $d['name'] . ' ' . ( $d['network'] ? $d['network'] : 'NETWORK' ) . '".' );
+	}
+	return $rows;
 }
