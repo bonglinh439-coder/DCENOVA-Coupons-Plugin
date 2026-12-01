@@ -649,7 +649,7 @@ function dcn_owner_report_rows() {
 	}
 	// 2.14.6: store pages hidden because they left the Sheet, and Sheet rows with a duplicate name.
 	if ( function_exists( 'dcn_sheet_owner_report_rows' ) ) {
-		$rows = array_merge( $rows, dcn_sheet_owner_report_rows() );
+		$rows = array_merge( $rows, dcn_sheet_owner_report_rows(), dcn_sheet_logo_report_rows() );
 	}
 	// 2.14.2: codes shoppers said did not work (still on the site, waiting for Claude's check).
 	if ( function_exists( 'dcn_reported_codes_report_rows' ) ) {

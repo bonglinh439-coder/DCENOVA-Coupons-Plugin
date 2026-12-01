@@ -134,6 +134,7 @@ function dcn_sheet_rows( $csv_url ) {
 		'expiry_date'    => array( 'expiry date', 'het han', 'ngay het han' ),
 		'description'    => array( 'description', 'mo ta', 'ghi chu mo ta' ),
 		'note'           => array( 'note', 'network', 'ghi chu' ),
+		'logo_url'       => array( 'link anh logo', 'anh logo', 'link logo', 'logo url', 'store logo url' ), // 2.14.8
 	);
 	$col = array();
 	foreach ( $map as $field => $names ) {
@@ -179,7 +180,7 @@ function dcn_sheet_rows( $csv_url ) {
 			'line'           => $line,
 			'name_dirty'     => '' !== $name && $raw_name !== $name, // 2.14.7: spaces or invisible characters were removed
 		);
-		foreach ( array( 'category', 'store_website', 'region', 'expiry_date', 'description' ) as $f ) {
+		foreach ( array( 'category', 'store_website', 'region', 'expiry_date', 'description', 'logo_url' ) as $f ) {
 			if ( '' !== $get( $f ) ) {
 				$row[ $f ] = $get( $f );
 			}
@@ -320,6 +321,8 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		}
 		$line = $row['line'];
 		unset( $row['line'] );
+		$logo_link = isset( $row['logo_url'] ) ? dcn_clean_url( $row['logo_url'] ) : '';
+		unset( $row['logo_url'] ); // handled here, not by the CSV importer
 		// 2.13.4: the sheet decides a store's categories. The first row of a store replaces them
 		// (so a corrected DANH MỤC removes the old one); later rows of the same store add to them.
 		$cat_key = strtolower( sanitize_text_field( $row['store_name'] ) );
@@ -343,6 +346,9 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			$sum['new'][] = get_the_title( $r['store_id'] );
 		}
 		$sheet_stores[ $r['store_id'] ] = true;
+		if ( ! empty( $logo_link ) ) {
+			dcn_sheet_logo_queue( $r['store_id'], $logo_link ); // 2.14.8: LINK ẢNH LOGO
+		}
 		// 2.14.6: a store page hidden because it had left the Sheet is back in the Sheet: show it again.
 		if ( 'publish' !== get_post_status( $r['store_id'] ) && get_post_meta( $r['store_id'], '_dcn_orphan_off', true ) ) {
 			wp_update_post( array( 'ID' => $r['store_id'], 'post_status' => 'publish' ) );
@@ -382,6 +388,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 	}
 	update_option( 'dcn_sheet_store_ids', array_map( 'intval', array_keys( $sheet_stores ) ), false );
 	update_option( 'dcn_sheet_dupes', $dupes, false );
+	$sum['logos'] = dcn_sheet_logo_process( 5 ); // 2.14.8: a few LINK ẢNH LOGO per sync
 	update_option( 'dcn_sheet_name_issues', $name_issues, false );
 	// 2.14.6: store pages that are no longer in the Sheet (renamed or removed rows) are hidden; visitors of the old
 	// address go to the store's current page (same website) or to the store list. Same safety as above.
@@ -854,4 +861,149 @@ function dcn_store_by_prev_name( $name, $sheet_loose ) {
 		}
 	}
 	return 1 === count( $found ) ? $found[0] : 0;
+}
+
+/* ---------- 2.14.8: LINK ẢNH LOGO column ---------- */
+
+/** Remember a logo link from the Sheet; it is downloaded a few at a time. A link already used (or failed) is not fetched again. */
+function dcn_sheet_logo_queue( $store_id, $url ) {
+	if ( ! preg_match( '#^https://#i', $url ) ) {
+		return;
+	}
+	if ( get_post_meta( $store_id, '_dcn_sheet_logo_url', true ) === $url || get_post_meta( $store_id, '_dcn_sheet_logo_failed', true ) === $url ) {
+		return;
+	}
+	update_post_meta( $store_id, '_dcn_sheet_logo_pending', $url );
+}
+
+/**
+ * Download waiting logo links (at most $max, about 40 seconds). A logo (PNG/GIF/WebP, or a wide/small image)
+ * becomes the store logo; a big photo (a product picture) becomes the store photo shown in place of a logo.
+ *
+ * @return int images saved.
+ */
+function dcn_sheet_logo_process( $max = 5 ) {
+	$ids = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => array( 'publish', 'draft' ),
+			'posts_per_page' => $max,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_sheet_logo_pending', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_compare'   => 'EXISTS',
+		)
+	);
+	if ( ! $ids ) {
+		return 0;
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$start = microtime( true );
+	$saved = 0;
+	foreach ( $ids as $id ) {
+		if ( microtime( true ) - $start > 40 ) {
+			break;
+		}
+		$url = (string) get_post_meta( $id, '_dcn_sheet_logo_pending', true );
+		delete_post_meta( $id, '_dcn_sheet_logo_pending' );
+		$ok = dcn_sheet_logo_save( $id, $url );
+		if ( true === $ok ) {
+			update_post_meta( $id, '_dcn_sheet_logo_url', $url );
+			delete_post_meta( $id, '_dcn_sheet_logo_failed' );
+			delete_post_meta( $id, '_dcn_sheet_logo_error' );
+			++$saved;
+		} else {
+			update_post_meta( $id, '_dcn_sheet_logo_failed', $url );
+			update_post_meta( $id, '_dcn_sheet_logo_error', is_wp_error( $ok ) ? $ok->get_error_message() : 'unknown error' );
+			update_post_meta( $id, '_dcn_sheet_logo_failed_on', dcn_today() );
+		}
+	}
+	if ( $saved ) {
+		dcn_bump_cache_version();
+		if ( function_exists( 'dcn_note_content_change' ) ) {
+			dcn_note_content_change();
+		}
+	}
+	return $saved;
+}
+
+/** Save one image from the Sheet: logo, or (big photo) the store photo. True or WP_Error. */
+function dcn_sheet_logo_save( $store_id, $url ) {
+	$tmp = download_url( $url, 15 );
+	if ( is_wp_error( $tmp ) ) {
+		return $tmp;
+	}
+	$mime = wp_get_image_mime( $tmp );
+	if ( ! in_array( $mime, array( 'image/png', 'image/jpeg', 'image/gif', 'image/webp' ), true ) ) {
+		wp_delete_file( $tmp );
+		return new WP_Error( 'bad_type', 'The link is not a PNG, JPG, GIF or WebP image.' );
+	}
+	$size = @getimagesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+	$w    = $size ? (int) $size[0] : 0;
+	$h    = $size ? (int) $size[1] : 0;
+	if ( $w < 64 || $h < 32 ) {
+		wp_delete_file( $tmp );
+		return new WP_Error( 'too_small', 'The image is too small (' . $w . 'x' . $h . ').' );
+	}
+	$ratio = $h ? $w / $h : 0;
+	$photo = 'image/jpeg' === $mime && $w >= 500 && $h >= 500 && $ratio > 0.6 && $ratio < 1.7;
+	if ( ! $photo ) {
+		$info = function_exists( 'dcn_image_colour_info' ) ? dcn_image_colour_info( $tmp ) : array();
+		$res  = dcn_sideload_logo_file( $store_id, $tmp, $mime );
+		if ( true !== $res ) {
+			return $res;
+		}
+		delete_post_meta( $store_id, '_dcn_logo_auto' ); // chosen by hand (in the Sheet): never replaced automatically
+		update_post_meta( $store_id, '_dcn_logo_src', 'sheet' );
+		update_post_meta( $store_id, '_dcn_logo_upsized', 1 );
+		if ( ! empty( $info['bg'] ) ) {
+			update_post_meta( $store_id, '_dcn_logo_bg', $info['bg'] );
+		}
+		if ( ! empty( $info['colour'] ) && ! get_post_meta( $store_id, '_dcn_brand_color_manual', true ) && ! get_post_meta( $store_id, '_dcn_brand_color', true ) ) {
+			update_post_meta( $store_id, '_dcn_brand_color', $info['colour'] );
+		}
+		return true;
+	}
+	// A product picture: shown in place of the logo (cropped to the box), like the photos taken from store websites.
+	$name = sanitize_title( get_post_field( 'post_title', $store_id ) );
+	$aid  = media_handle_sideload(
+		array(
+			'name'     => ( $name ? $name : 'store' ) . '-photo.jpg',
+			'tmp_name' => $tmp,
+		),
+		$store_id,
+		get_post_field( 'post_title', $store_id )
+	);
+	if ( is_wp_error( $aid ) ) {
+		wp_delete_file( $tmp );
+		return $aid;
+	}
+	update_post_meta( $store_id, '_dcn_banner_id', $aid );
+	if ( has_post_thumbnail( $store_id ) && 'site-icon' === get_post_meta( $store_id, '_dcn_logo_src', true ) ) {
+		delete_post_thumbnail( $store_id ); // a tiny site icon is worse than a real photo
+	}
+	return true;
+}
+
+/** Report rows: LINK ẢNH LOGO that could not be used (last 14 days). */
+function dcn_sheet_logo_report_rows() {
+	$rows = array();
+	$ids  = get_posts(
+		array(
+			'post_type'      => 'dcn_store',
+			'post_status'    => 'publish',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_sheet_logo_failed', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_compare'   => 'EXISTS',
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( (string) get_post_meta( $id, '_dcn_sheet_logo_failed_on', true ) < dcn_add_days( dcn_today(), -14 ) ) {
+			continue;
+		}
+		$rows[] = array( 'LOGO LINK FAILED', get_the_title( $id ), (string) get_post_meta( $id, '_dcn_sheet_logo_failed', true ), 'The image in LINK ẢNH LOGO could not be used: ' . get_post_meta( $id, '_dcn_sheet_logo_error', true ) . '. Put a direct link to a PNG/JPG/WebP image (from the brand\'s own website).' );
+	}
+	return $rows;
 }
