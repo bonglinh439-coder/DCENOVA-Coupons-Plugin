@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.14.4 | 01/12/2026 | Đổi mã trong Sheet thì chữ mô tả đổi theo, bản sao mã cũ xuống mục hết hạn; "Kiểm tra lại" thấy bản mới ngay. Không đổi phần đo (GTM/GA4) |
 | 2.14.3 | 01/12/2026 | Sửa sau buổi diễn tập nâng cấp: ảnh Openverse 960px được nhận; giữ ảnh hãng có sẵn; ảnh chủ web chỉ bị thay bằng ảnh đúng chủ đề rõ ràng; giới hạn 60 giây mỗi lượt xử lý ảnh |
 | 2.14.2 | 01/12/2026 | 👎 của khách không tự ẩn mã (Claude kiểm rồi quyết định); dòng "hết" xuống mục hết hạn; ảnh bài viết tạm được thay bằng ảnh thật hằng tuần ("giữ" để giữ); chống gỡ nhầm hàng loạt; mã trong Sheet luôn là của chủ web |
 | 2.14.1 | 01/12/2026 | Verified theo nguồn + nhãn DCENOVA Code; tab MÃ CLAUDE TÌM; trang cửa hàng top 10 + Show more; ảnh bài viết (ảnh hãng → ảnh miễn phí đúng chủ đề → ảnh bìa); chặn bài trùng; logo dự phòng; dòng ủng hộ trong popup |

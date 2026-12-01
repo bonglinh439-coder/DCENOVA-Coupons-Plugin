@@ -42,7 +42,8 @@ function dcn_updater_check( $transient ) {
 	if ( ! is_object( $transient ) ) {
 		return $transient;
 	}
-	$m = dcn_update_manifest();
+	// 2.14.4: "Check again" on Dashboard > Updates also reads the update link again (not the 6-hour copy).
+	$m = dcn_update_manifest( is_admin() && ! empty( $_GET['force-check'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 	if ( ! $m ) {
 		return $transient;
 	}

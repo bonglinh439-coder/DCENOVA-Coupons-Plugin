@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.14.3
+Stable tag: 2.14.4
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,12 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.14.4 =
+Found by checking all 225 live store pages after installing 2.14.3:
+* When you change a code in the Google Sheet (MÃ COUPON), the offer's text no longer keeps saying "Use code <old code>": it now shows the new code (4 stores had this: Jesus Canvas, Venalisa, Trueseamoss, Lacemade).
+* Another offer of the same store that still carries your old code (Venalisa had one, shown first as TOP OFFER) moves to "recently expired offers" and is no longer featured.
+* "Check again" on Dashboard > Updates now also reads the plugin update link again, so a new version shows at once (before, it could take up to 6 hours).
+
 = 2.14.3 =
 Found in the last check before installing (rehearsed: 2.14.0 site with real-like data, updated with "Update now", every page opened, hourly jobs run, no PHP warning):
 * Free photos from Openverse were almost all refused: Openverse often serves a 960 px copy of large photos, and the check asked for 1000 px. Now 900 px is enough.

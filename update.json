@@ -1,6 +1,6 @@
 {
-  "version": "2.14.3",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.3.zip",
-  "sha256": "c495fc227cdc7f4ba9dc588ea893f6fd92e71a0de71e2b9bcc30c4e1d26f7675",
-  "notes": "2.14.3 (includes 2.14.1 + 2.14.2): Verified by source + DCENOVA Code label; MÃ CLAUDE TÌM tab; store pages top 10 + Show more; article pictures (brand image, free topic photo, drawn cover); 'Did it work?' votes report codes instead of hiding them; no duplicate articles; logo fallback. 2.14.3: Openverse photos accepted from 900 px, brand pictures kept, owner pictures replaced only by a clear-topic photo, picture jobs limited to 60 s per run."
+  "version": "2.14.4",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.4.zip",
+  "sha256": "eefbf20cba9e477feba3d866f9d38fc2169f048f7e91d39b7a96b99c42695e09",
+  "notes": "2.14.4: when a code changes in the Google Sheet, the offer text follows the new code, and older copies of the old code move to expired offers. 'Check again' on Dashboard > Updates reads the update link again at once. Tracking unchanged."
 }

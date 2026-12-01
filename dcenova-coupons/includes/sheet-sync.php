@@ -27,6 +27,51 @@ function dcn_sheet_csv_url( $url ) {
 	return 'https://docs.google.com/spreadsheets/d/' . $m[1] . '/export?format=csv&gid=' . $gid;
 }
 
+/**
+ * 2.14.4: when the owner changes a code in the Sheet (MÃ COUPON), the offer's text still said "Use code OLD...":
+ * the text now follows the new code. Other offers of the same store that still carry the OLD code (an older copy of
+ * the owner's code) move to "recently expired offers", so shoppers are not sent to a code the owner replaced.
+ */
+function dcn_sheet_code_changed( $coupon_id ) {
+	$cur     = trim( (string) get_post_meta( $coupon_id, '_dcn_code', true ) );
+	$content = (string) get_post_field( 'post_content', $coupon_id );
+	if ( '' === $cur || ! preg_match( '/\b[Uu]se (?:the )?code ([A-Za-z0-9_-]{3,})/', $content, $m ) || 0 === strcasecmp( $m[1], $cur ) ) {
+		return;
+	}
+	$old = $m[1];
+	wp_update_post(
+		array(
+			'ID'           => $coupon_id,
+			'post_content' => str_replace( $old, $cur, $content ),
+		)
+	);
+	$store = (int) get_post_meta( $coupon_id, '_dcn_store_id', true );
+	$dupes = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 20,
+			'fields'         => 'ids',
+			'post__not_in'   => array( $coupon_id ), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				array( 'key' => '_dcn_store_id', 'value' => $store ),
+				array( 'key' => '_dcn_code', 'value' => $old ),
+			),
+		)
+	);
+	foreach ( $dupes as $id ) {
+		if ( get_post_meta( $id, '_dcn_sheet', true ) ) {
+			continue;
+		}
+		$exp = (string) get_post_meta( $id, '_dcn_expiry', true );
+		if ( '' === $exp || $exp >= dcn_today() ) {
+			update_post_meta( $id, '_dcn_expiry', dcn_add_days( dcn_today(), -1 ) );
+			update_post_meta( $id, '_dcn_featured', '' );
+			update_post_meta( $id, '_dcn_note', 'Moved to expired on ' . dcn_today() . ': old code ' . $old . ' - the Google Sheet now has ' . $cur . '.' );
+		}
+	}
+}
+
 /** Lower-case, accent-free header key: "MÃ COUPON" -> "ma coupon". */
 function dcn_sheet_key( $h ) {
 	$h = strtolower( trim( remove_accents( str_replace( "\xEF\xBB\xBF", '', (string) $h ) ) ) );
@@ -243,6 +288,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		if ( ! empty( $r['coupon_id'] ) ) {
 			$keep[ $r['coupon_id'] ] = true;
 			update_post_meta( $r['coupon_id'], '_dcn_sheet', 1 );
+			dcn_sheet_code_changed( (int) $r['coupon_id'] );
 			if ( 'draft' === get_post_status( $r['coupon_id'] ) && get_post_meta( $r['coupon_id'], '_dcn_sheet_off', true ) ) {
 				wp_update_post( array( 'ID' => $r['coupon_id'], 'post_status' => 'publish' ) ); // back in the sheet
 				delete_post_meta( $r['coupon_id'], '_dcn_sheet_off' );
