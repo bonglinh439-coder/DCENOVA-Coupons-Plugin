@@ -1,0 +1,118 @@
+=== DCENOVA Coupons ===
+Requires at least: 6.5
+Tested up to: 7.1
+Requires PHP: 8.0
+Stable tag: 2.14.0
+License: GPLv2 or later
+
+Stores, coupons and deals for DCENOVA.
+
+== What it adds ==
+* Stores menu: store pages at /store/<name>/ with logo, intro, ships-to, a "Visit store" button and all active offers.
+* Coupons menu: coupon codes, deals, free shipping, sign-up offers, free trials. Expired offers hide automatically (UTC).
+* 8 categories at /category/<name>/ (Fashion & Apparel, Sportswear, Beauty & Fragrance, Jewelry & Accessories, Home & Decor, Bedding, Baby & Kids, Arts & Crafts).
+* Pages created on activation: /stores/, /coupons/, /deals/, /categories/.
+* "Show Code" button: opens the store in a new tab, reveals and copies the code.
+* Affiliate links are hidden behind /go/ links and clicks are counted.
+* Coupons > Import CSV for bulk uploads.
+
+== Shortcodes ==
+[dcenova_search]
+[dcenova_featured_stores limit="8"]
+[dcenova_categories]
+[dcenova_stores]
+[dcenova_coupons type="code" limit="10"]   type: code | deal | free_shipping | signup | free_trial | store_link
+[dcenova_coupons store="WISKII Active"]
+[dcenova_coupons category="sportswear" region="US"]
+
+== Note ==
+On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
+
+== Changelog ==
+= 2.14.0 =
+Base: 2.13.8 (sha256 83fdfd1ae0a7592f87dd6d789ecd498f9fb32fafcebb8dafa4c15098971433e2). Replaces both earlier "2.13.9" test builds, which were never installed.
+* "Get Code" now only shows the code (in the card and in a window). It no longer copies by itself and no longer opens the store by itself. The shopper clicks Copy, then "Go to <store>" (new tab by default).
+* Copy: the message follows what really happened - "Code copied! Paste it at checkout." only after a successful copy; when the browser refuses, an older copy method is tried, then the code is selected with "Could not copy automatically. Please select and copy the code manually."
+* The public "Copied X times" label is gone: that number counts /go/ visits, not copies. The count itself is kept (admin lists, Trending stores).
+* "Verified": the green badge shows only for an offer whose "Last verified" date was typed on the offer screen (checked by hand). Automatic deals show "Seen on store site <date>", other dates "Updated <date>". Old dates are kept. Wording "Verified daily", "Codes are checked every day", "checked by our team" changed to "Updated every day" style wording (titles and descriptions only - no URL changes).
+* /go/ links: one function decides where they lead (the page buttons use the same answer); the final link is checked again after SubID and filters; a link that would loop back to /go/ goes to the store page; prefetch / prerender requests are not redirected or counted; HEAD requests are not counted; page caches (LiteSpeed) are told not to keep /go/; WordPress speculative loading skips /go/. /go/c/ID/, /go/s/ID/, the ?dcn_go_type= fallback, 302, SubID and the click history are unchanged.
+* Product links: a store link with only UTM tags is no longer treated as a referral link. Product buttons that can only lead to the store say "Shop at <store>". A "ref[]=" style link no longer stops the page with a PHP error.
+* Data Layer (schema dcn_v1): with Tracking Mode "data_layer", the page pushes dcn_coupon_reveal, dcn_coupon_copy_success, dcn_coupon_copy_failed, dcn_get_deal, dcn_affiliate_click, dcn_merchant_click and dcn_store_search with one fixed "dcn" object (no code, no full affiliate URL, no search text). Default "legacy" pushes nothing, so GTM version 5 keeps working as it is. The mode is printed in the page (window.dcnTrackingMode).
+* New: Stores > Settings (Coupon Reveal Behavior, Open Store in New Tab, Tracking Mode). Administrators only; saving empties the LiteSpeed cache and logs mode changes with the time.
+* SubID: "same site" referrer check compares the host exactly.
+* Updates: an optional "sha256" in the update file is checked before an update is installed.
+
+= 2.13.8 =
+* New deals found on a store's own website are published automatically; long titles are rewritten.
+
+= 2.13.7 =
+* Logos (and banner/product pictures) of new stores are now fetched in the background every hour - no admin page needs to stay open. Stores whose logo cannot be found are listed in the Google Sheet report ("NO LOGO").
+* Old addresses from the earlier site that Google still shows (/authors, /terms-of-service, /Categories/..., /blog/... and similar) now send visitors and Google to the matching new page (permanent 301 redirect). Only addresses that would show "page not found" are touched.
+* Optional one-click updates: with an update link saved in Stores > Google Sheet Sync, new versions appear in Plugins with the normal "Update now" button.
+
+= 2.13.6 =
+* Homepage "Today's Top Coupon Codes" and "Top Deals & Offers" are really the strongest offers now (same rule as Deal of the Day), one per store first.
+* Logos: white or pale see-through logos (a white word next to a coloured one) get a dark box by themselves; all logos are checked again once. When a store's website shows several logos, the one that names the store is used (not a partner badge).
+* Deals page: store-wide "Up to N%" sales count in the header figure, shown as "biggest sale".
+
+= 2.13.5 =
+* Adult stores (category "Sexual Wellness") stay on the site - store page, their category, Stores A-Z and search - but are left out of the homepage, event pages and the general Coupons / Deals lists, and no product pictures are fetched for them.
+* One button wording everywhere: "Get Code".
+* Search and email boxes show a shorter hint when the box is narrow, instead of a cut-off one.
+* Offer cards line up (same width for the button column); "Sign Up & Save" stays on one line; the "Upcoming sales" row fades at the edge to show it scrolls.
+* Store page: no second "Ships to" line when the visitor's country is already listed.
+* Final check: stronger colour on the Deal of the Day pill and the "+N" store count; bigger Did-it-work and A-Z buttons on phones.
+
+= 2.13.4 =
+* A category corrected in the Google Sheet now replaces the old one on the store (before, the store kept both).
+* Invisible characters copied into names (zero-width spaces) are removed during the sheet sync.
+* Icons and colours for the Google Sheet's category names (Automotive & Mobility, Business & Marketing, Tools & Industrial, Finance & Investing, AI & Software and the rest).
+* Buttons use the site font everywhere ("Get Code" could show in a serif font on some computers).
+
+= 2.13.3 =
+* Articles from a Google Sheet tab (BÀI VIẾT): new rows become articles (published by themselves when marked auto and they include "How we picked", otherwise drafts); changed rows update the same article; the brand's banner becomes the picture.
+* Drafts are listed in the Google Sheet report with a one-click publish link (works when the owner is logged in).
+
+= 2.13.2 =
+* Sitemap entries carry the exact last-changed date (what Google uses now that sitemap pings are gone). New and changed pages are sent to IndexNow (Bing and others) right away, on the live site only.
+* The Google Sheet report also lists articles waiting for a Publish click, with a link to each.
+
+= 2.13.1 =
+* Sample data guard: the "Example Store" rows of the sample CSV are never imported, and a leftover sample store goes to the Trash by itself (its offers too).
+
+= 2.13.0 =
+* Homepage: real Deal of the Day in the hero, live figures, new section order, empty sections hide, the homepage updates itself when unedited.
+* Events in 3 tiers (big events take over the hero, medium ones add a slim strip), two clean looks (dark for big events, light for the others) with soft seasonal effects; countdown inside a date card with key dates and Add to calendar.
+* Event pages out of season: get ready banner, Remind me sign-up, days to go, last year's real figures and ended deals, upcoming sales.
+* Country button: lists put offers and stores for the visitor's country first (nothing hidden). Weekly check of shipping countries on each store's own website (two sources must agree), daily website check, Stores > Store checks.
+* Automatic deals (sale, free shipping, free gift, sign-up) found on the store's own website, saved as Pending for review, taken offline when gone. Private review feed. Google Sheet report via IMPORTDATA.
+* Honest wording: no "worldwide"/"Exclusive"/"No expiry date", "Copied" instead of "Used", "Up to" badges for sales, prices re-checked daily, product photos only when they match, How We Verify Deals page.
+* Codes reported as not working by 3 shoppers go back to review. Real visitor IP behind Cloudflare.
+* New category pages, search across stores, categories and guides, store page fixes, related links between stores, guides and events.
+* SEO: descriptions for every page, clearer titles, Organization/WebSite/Article/Breadcrumb data, thin pages kept out of Google and the sitemap.
+* Logo background: better white-logo detection and a manual choice per store.
+= 1.1.0 =
+* Store pages rebuilt after studying the top coupon sites: "Store Coupons & Promo Codes" heading, breadcrumbs, quick facts (total offers, codes, deals, best discount, free shipping), All / Codes / Deals filter, big value labels (25% OFF, FREE SHIPPING...), Verified badge (checked in the last 30 days), Terms & conditions per offer, recently expired offers, how-to steps, automatic FAQ built from the offers + your own FAQ lines, similar stores, trust line, breadcrumb and FAQ structured data.
+* New CSV column: terms. New fields: offer Terms, store Extra FAQ.
+* Two-column store page (store card, facts, numbers and similar stores on the left; offers on the right). Offers are visible without scrolling on desktop and phones; expired offers fold away.
+* Wide 1200px layout for store, category, search and listing pages ("DCENOVA Wide" page templates).
+* Stores > Site Setup: one click creates the homepage and sets it as the front page, sets the top menu and replaces the theme's sample footer with the DCENOVA footer ([dcenova_footer]).
+* Homepage: trust strip, 12 popular stores (6 on phones), store counts on categories, "How it works" cards. Affiliate disclosure shown once per page plus the footer.
+
+= 1.0.3 =
+* Much faster store lists and homepage (offer counts in one query).
+* Featured offers always come first, even older ones.
+* Offers of draft/deleted stores are hidden; /go/ links never end on a blank page.
+* Import: admins only; dates DD/MM/YYYY and Excel dates accepted, unreadable dates reported; Excel "CSV" (non-UTF-8) text fixed; Update mode only changes columns present in the file; no duplicates for names with "&".
+* Region filter matches whole regions ("US" no longer matches "Australia"); Worldwide offers included.
+* Logos: tries several images, shorter timeouts, a few stores per run.
+* Store search results page with logos; SEO titles and meta descriptions for store and category pages (skipped if an SEO plugin is active).
+* Coupon codes keep their original upper/lower case. Long codes fit on small phones.
+* Expiry uses the site time zone.
+
+= 1.0.2 =
+* Wide logos are no longer cropped (cards, store tiles, admin list).
+
+= 1.0.1 =
+* Store logos are fetched automatically from the store's official website (CSV import, Stores bulk action, store edit screen). New CSV column store_logo_url.
+* Fixed the column list on the Import CSV screen.

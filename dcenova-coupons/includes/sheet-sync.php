@@ -1,0 +1,454 @@
+<?php
+/**
+ * 2.12: Google Sheet sync. Paste the sheet link once; twice a day (and on "Sync now") the site reads it:
+ * new rows become stores + codes (logo, banner and products are fetched by themselves), changed codes
+ * are updated, and codes removed from the sheet are taken offline (moved to Drafts, never deleted).
+ *
+ * Accepts the owner's own columns (TÊN DỰ ÁN, NETWORK, LINK REF, MÃ COUPON, OFFER, optional DANH MỤC,
+ * WEBSITE, KHU VỰC, HẾT HẠN) or the plugin's CSV columns (store_name, title, ...).
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/** Link shorteners / network hosts: never a store's website. */
+function dcn_sheet_not_website( $host ) {
+	return (bool) preg_match( '/(^|\.)(snwbl\.io|goaff\.pro|bit\.ly|tinyurl\.com|linktr\.ee|shopmy\.us|collabs\.shop|sjv\.io|tkqlhce\.com|dpbolvw\.net|anrdoezrs\.net|jdoqocy\.com|kqzyfj\.com|awin1\.com|flexlinkspro\.com|fxo\.co|linksynergy\.com|pxf\.io|go2cloud\.org|impact\.com|refersion\.com|goaffpro\.com)$/i', $host );
+}
+
+/** "https://docs.google.com/spreadsheets/d/ID/edit#gid=5" -> CSV export link. */
+function dcn_sheet_csv_url( $url ) {
+	$url = trim( (string) $url );
+	if ( ! preg_match( '#docs\.google\.com/spreadsheets/d/([a-zA-Z0-9_-]+)#', $url, $m ) ) {
+		return '';
+	}
+	$gid = preg_match( '/[#&?]gid=(\d+)/', $url, $g ) ? $g[1] : '0';
+	return 'https://docs.google.com/spreadsheets/d/' . $m[1] . '/export?format=csv&gid=' . $gid;
+}
+
+/** Lower-case, accent-free header key: "MÃ COUPON" -> "ma coupon". */
+function dcn_sheet_key( $h ) {
+	$h = strtolower( trim( remove_accents( str_replace( "\xEF\xBB\xBF", '', (string) $h ) ) ) );
+	return preg_replace( '/\s+/', ' ', str_replace( array( '_', '-' ), ' ', $h ) );
+}
+
+/**
+ * "10%" -> "10% Off Your Order", "$15" -> "$15 Off Your Order", text stays.
+ * 2.13: empty -> "{Store} Promo Code" (honest: we do not know the saving, and "Exclusive" may not be true).
+ */
+function dcn_sheet_offer_title( $offer, $store = '' ) {
+	$o = trim( (string) $offer );
+	if ( '' === $o || preg_match( '/^(khong|không|none|n\/a|-)/iu', $o ) ) {
+		return dcn_placeholder_title( $store );
+	}
+	if ( preg_match( '/^(\d+(?:[.,]\d+)?)\s*%\s*(first|new|lan dau|lần đầu)/iu', $o, $m ) ) {
+		return str_replace( ',', '.', $m[1] ) . '% Off Your First Order';
+	}
+	if ( preg_match( '/^(\d+(?:[.,]\d+)?)\s*%$/', $o, $m ) ) {
+		return str_replace( ',', '.', $m[1] ) . '% Off Your Order';
+	}
+	$cur = array( '$' => '$', 'usd' => '$', 'a$' => 'A$', 'aud' => 'A$', 'c$' => 'C$', 'cad' => 'C$', '£' => '£', 'gbp' => '£', '€' => '€', 'eur' => '€', '₹' => '₹', 'inr' => '₹', 'rs' => '₹' );
+	if ( preg_match( '/^(a\$|c\$|\$|£|€|₹|usd|aud|cad|gbp|eur|inr|rs\.?)\s*(\d+(?:[.,]\d+)?)$/iu', $o, $m ) || preg_match( '/^(\d+(?:[.,]\d+)?)\s*(a\$|c\$|\$|£|€|₹|usd|aud|cad|gbp|eur|inr)$/iu', $o, $m2 ) ) {
+		if ( ! empty( $m2 ) ) {
+			$m = array( '', $m2[2], $m2[1] );
+		}
+		$sym = $cur[ rtrim( strtolower( $m[1] ), '.' ) ] ?? '$';
+		return $sym . str_replace( ',', '.', $m[2] ) . ' Off Your Order';
+	}
+	return mb_substr( sanitize_text_field( $o ), 0, 90 );
+}
+
+/** Read the sheet and turn every row into a plugin import row. */
+function dcn_sheet_rows( $csv_url ) {
+	$res = wp_remote_get( $csv_url, array( 'timeout' => 20, 'redirection' => 5 ) );
+	if ( is_wp_error( $res ) ) {
+		return $res;
+	}
+	$body = (string) wp_remote_retrieve_body( $res );
+	if ( 200 !== (int) wp_remote_retrieve_response_code( $res ) || stripos( $body, '<html' ) !== false ) {
+		return new WP_Error( 'sheet', 'Could not read the sheet. In Google Sheets: Share > General access > "Anyone with the link" (Viewer).' );
+	}
+	$fh = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	rewind( $fh );
+	$header = fgetcsv( $fh, 0, ',', '"', '\\' );
+	if ( ! $header ) {
+		return new WP_Error( 'sheet', 'The sheet is empty.' );
+	}
+	$keys = array_map( 'dcn_sheet_key', $header );
+	$map  = array(
+		'store_name'     => array( 'store name', 'ten du an', 'ten thuong hieu', 'thuong hieu', 'brand', 'store' ),
+		'affiliate_link' => array( 'affiliate link', 'link ref', 'link aff', 'link affiliate', 'link' ),
+		'coupon_code'    => array( 'coupon code', 'ma coupon', 'ma giam gia', 'ma', 'code' ),
+		'offer'          => array( 'offer', 'uu dai', 'muc giam' ),
+		'title'          => array( 'title', 'tieu de' ),
+		'category'       => array( 'category', 'danh muc' ),
+		'store_website'  => array( 'store website', 'website', 'web' ),
+		'region'         => array( 'region', 'khu vuc', 'quoc gia' ),
+		'expiry_date'    => array( 'expiry date', 'het han', 'ngay het han' ),
+		'description'    => array( 'description', 'mo ta', 'ghi chu mo ta' ),
+		'note'           => array( 'note', 'network', 'ghi chu' ),
+	);
+	$col = array();
+	foreach ( $map as $field => $names ) {
+		foreach ( $names as $n ) {
+			$i = array_search( $n, $keys, true );
+			if ( false !== $i ) {
+				$col[ $field ] = $i;
+				break;
+			}
+		}
+	}
+	if ( ! isset( $col['store_name'] ) ) {
+		return new WP_Error( 'sheet', 'Could not find the brand-name column (e.g. "TÊN DỰ ÁN" or "store_name").' );
+	}
+	$rows = array();
+	$line = 1;
+	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
+		++$line;
+		$get  = function ( $f ) use ( $col, $cells ) {
+			// 2.13.4: drop invisible characters (zero-width spaces, BOM) that sneak in when names are copy-pasted.
+			return isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) preg_replace( '/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{00AD}]/u', '', (string) $cells[ $col[ $f ] ] ) ) : '';
+		};
+		$name = $get( 'store_name' );
+		if ( '' === $name ) {
+			continue;
+		}
+		$code = $get( 'coupon_code' );
+		if ( preg_match( '/^(khong|không|none|n\/a|-)/iu', $code ) ) {
+			$code = '';
+		}
+		$link = $get( 'affiliate_link' );
+		if ( $link && ! preg_match( '#^https?://#i', $link ) ) {
+			$link = 'https://' . $link;
+		}
+		$row = array(
+			'store_name'     => $name,
+			'title'          => $get( 'title' ) ? $get( 'title' ) : dcn_sheet_offer_title( $get( 'offer' ), $name ),
+			'title_unknown'  => ! $get( 'title' ) && dcn_placeholder_title( $name ) === dcn_sheet_offer_title( $get( 'offer' ), $name ),
+			'affiliate_link' => $link,
+			'coupon_code'    => $code,
+			'line'           => $line,
+		);
+		foreach ( array( 'category', 'store_website', 'region', 'expiry_date', 'description' ) as $f ) {
+			if ( '' !== $get( $f ) ) {
+				$row[ $f ] = $get( $f );
+			}
+		}
+		if ( '' !== $get( 'note' ) ) {
+			$row['note'] = 'Network: ' . $get( 'note' );
+		}
+		$rows[] = $row;
+	}
+	return $rows;
+}
+
+/**
+ * Run a sync. Returns a summary array (also kept in the log).
+ *
+ * @param bool $fetch_now Fetch logos/pictures inside this request (cron); the admin button uses the auto-continue queue instead.
+ */
+function dcn_sheet_sync( $fetch_now = true ) {
+	$sum = array(
+		'time'    => current_time( 'mysql' ),
+		'stores'  => 0,
+		'created' => 0,
+		'updated' => 0,
+		'removed' => 0,
+		'errors'  => array(),
+		'new'     => array(),
+	);
+	$url = apply_filters( 'dcn_sheet_csv_url', dcn_sheet_csv_url( get_option( 'dcn_sheet_url', '' ) ) );
+	if ( ! $url ) {
+		$sum['errors'][] = 'No Google Sheet link saved.';
+		return dcn_sheet_log( $sum );
+	}
+	$rows = dcn_sheet_rows( $url );
+	if ( is_wp_error( $rows ) ) {
+		$sum['errors'][] = $rows->get_error_message();
+		return dcn_sheet_log( $sum );
+	}
+	if ( count( $rows ) < 1 ) {
+		$sum['errors'][] = 'The sheet has no rows - nothing was changed.';
+		return dcn_sheet_log( $sum );
+	}
+	if ( function_exists( 'set_time_limit' ) ) {
+		set_time_limit( 180 );
+	}
+	$keep      = array(); // coupon ids that are in the sheet
+	$sheet_stores = array();
+	$cat_seen     = array();
+	$new_ids   = array();
+	foreach ( $rows as $row ) {
+		$existing = dcn_find_post_by_title( 'dcn_store', sanitize_text_field( $row['store_name'] ) );
+		// Website: an explicit WEBSITE column wins; otherwise take the link's domain, only for stores that have none.
+		if ( empty( $row['store_website'] ) && ( ! $existing || ! get_post_meta( $existing, '_dcn_website', true ) ) && $row['affiliate_link'] ) {
+			$host = preg_replace( '#^www\.#', '', (string) wp_parse_url( $row['affiliate_link'], PHP_URL_HOST ) );
+			if ( $host && ! dcn_sheet_not_website( $host ) ) {
+				$row['store_website'] = $host;
+			}
+		}
+		// Same store + same code already on the site (e.g. imported earlier with its own wording): keep that offer.
+		if ( $existing && '' !== $row['coupon_code'] && ! dcn_find_post_by_title( 'dcn_coupon', sanitize_text_field( $row['title'] ), (int) $existing ) ) {
+			$same = get_posts(
+				array(
+					'post_type'      => 'dcn_coupon',
+					'post_status'    => array( 'publish', 'draft' ),
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+						array( 'key' => '_dcn_store_id', 'value' => (int) $existing ),
+						array( 'key' => '_dcn_code', 'value' => $row['coupon_code'] ),
+					),
+				)
+			);
+			if ( $same && ! get_post_meta( $same[0], '_dcn_sheet', true ) ) {
+				$row['title'] = get_the_title( $same[0] );
+			}
+		}
+		if ( ! dcn_find_post_by_title( 'dcn_coupon', sanitize_text_field( $row['title'] ), (int) $existing ) ) {
+			$name = sanitize_text_field( $row['store_name'] );
+			if ( empty( $row['description'] ) ) {
+				$row['description'] = '' !== $row['coupon_code'] ? sprintf( 'Use code %s at checkout to save on your %s order.', $row['coupon_code'], $name ) : sprintf( 'Shop %s through this link to get the current offer.', $name );
+			}
+			$row['checked_date'] = dcn_today(); // the day it was added, not a fake "verified today"
+			$row['terms']        = 'Exclusions may apply - the store checks the code at checkout.';
+		}
+		if ( '' === $row['affiliate_link'] ) {
+			unset( $row['affiliate_link'] ); // never wipe a link that is already on the site
+		}
+		$line = $row['line'];
+		unset( $row['line'] );
+		// 2.13.4: the sheet decides a store's categories. The first row of a store replaces them
+		// (so a corrected DANH MỤC removes the old one); later rows of the same store add to them.
+		$cat_key = strtolower( sanitize_text_field( $row['store_name'] ) );
+		if ( ! empty( $row['category'] ) && ! isset( $cat_seen[ $cat_key ] ) ) {
+			$row['category_replace'] = true;
+		}
+		$cat_seen[ $cat_key ] = true;
+		$r = dcn_import_row( $row, true, 'publish' );
+		if ( is_wp_error( $r ) ) {
+			$sum['errors'][] = 'Row ' . $line . ': ' . $r->get_error_message();
+			continue;
+		}
+		$sum['stores']  += $r['stores'];
+		$sum['created'] += $r['created'];
+		$sum['updated'] += $r['updated'];
+		if ( $r['stores'] ) {
+			$new_ids[]     = $r['store_id'];
+			$sum['new'][] = get_the_title( $r['store_id'] );
+		}
+		$sheet_stores[ $r['store_id'] ] = true;
+		if ( ! empty( $r['coupon_id'] ) ) {
+			$keep[ $r['coupon_id'] ] = true;
+			update_post_meta( $r['coupon_id'], '_dcn_sheet', 1 );
+			if ( 'draft' === get_post_status( $r['coupon_id'] ) && get_post_meta( $r['coupon_id'], '_dcn_sheet_off', true ) ) {
+				wp_update_post( array( 'ID' => $r['coupon_id'], 'post_status' => 'publish' ) ); // back in the sheet
+				delete_post_meta( $r['coupon_id'], '_dcn_sheet_off' );
+			}
+		}
+	}
+	// Codes the sheet put on the site but that are no longer in it: take offline (Drafts), never delete.
+	if ( count( $keep ) >= max( 1, (int) floor( count( $rows ) * 0.5 ) ) ) { // safety: a half-empty download never wipes the site
+		$sheet_coupons = get_posts(
+			array(
+				'post_type'      => 'dcn_coupon',
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'meta_key'       => '_dcn_sheet', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'     => 1, // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+		foreach ( $sheet_coupons as $cid ) {
+			if ( ! isset( $keep[ $cid ] ) ) {
+				wp_update_post( array( 'ID' => $cid, 'post_status' => 'draft' ) );
+				update_post_meta( $cid, '_dcn_sheet_off', 1 );
+				++$sum['removed'];
+			}
+		}
+	}
+	update_option( 'dcn_sheet_store_ids', array_map( 'intval', array_keys( $sheet_stores ) ), false );
+	if ( $new_ids ) {
+		delete_option( 'dcn_media_done' ); // let the background picture job look at the new stores
+	}
+	dcn_bump_cache_version();
+
+	// Pictures for new stores.
+	if ( $new_ids && $fetch_now ) {
+		$start = microtime( true );
+		foreach ( $new_ids as $sid ) {
+			if ( microtime( true ) - $start > 60 ) {
+				break; // the rest are done by the next run / the background job
+			}
+			if ( ! has_post_thumbnail( $sid ) && get_post_meta( $sid, '_dcn_website', true ) ) {
+				dcn_fetch_store_logo( $sid, '' );
+			}
+			dcn_fetch_store_media( $sid );
+		}
+	}
+	$sum['new_ids'] = $new_ids;
+	return dcn_sheet_log( $sum );
+}
+
+function dcn_sheet_log( $sum ) {
+	$log = (array) get_option( 'dcn_sheet_log', array() );
+	$row = $sum;
+	unset( $row['new_ids'] );
+	array_unshift( $log, $row );
+	update_option( 'dcn_sheet_log', array_slice( $log, 0, 20 ), false );
+	return $sum;
+}
+
+/* Twice a day by itself. */
+add_filter( 'cron_schedules', 'dcn_sheet_cron_schedule' );
+function dcn_sheet_cron_schedule( $s ) {
+	$s['dcn_twice_daily'] = array( 'interval' => 12 * HOUR_IN_SECONDS, 'display' => 'Twice a day (DCENOVA)' );
+	return $s;
+}
+add_action( 'init', 'dcn_sheet_schedule' );
+function dcn_sheet_schedule() {
+	$on = (bool) get_option( 'dcn_sheet_url' );
+	$at = wp_next_scheduled( 'dcn_sheet_sync_event' );
+	if ( $on && ! $at ) {
+		wp_schedule_event( time() + 300, 'dcn_twice_daily', 'dcn_sheet_sync_event' );
+	} elseif ( ! $on && $at ) {
+		wp_clear_scheduled_hook( 'dcn_sheet_sync_event' );
+	}
+}
+add_action( 'dcn_sheet_sync_event', 'dcn_sheet_cron_run' );
+function dcn_sheet_cron_run() {
+	dcn_sheet_sync( true );
+}
+
+/* ---------- Admin page: Stores > Google Sheet ---------- */
+add_action( 'admin_menu', 'dcn_sheet_menu' );
+function dcn_sheet_menu() {
+	add_submenu_page( 'edit.php?post_type=dcn_store', 'Google Sheet Sync', 'Google Sheet Sync', 'manage_options', 'dcn-sheet', 'dcn_sheet_page' );
+}
+
+add_action( 'admin_post_dcn_sheet_save', 'dcn_sheet_save' );
+function dcn_sheet_save() {
+	check_admin_referer( 'dcn_sheet' );
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Not allowed.' );
+	}
+	$url = esc_url_raw( trim( wp_unslash( $_POST['dcn_sheet_url'] ?? '' ) ) );
+	if ( $url && ! dcn_sheet_csv_url( $url ) ) {
+		wp_safe_redirect( admin_url( 'edit.php?post_type=dcn_store&page=dcn-sheet&dcn_sheet_msg=badlink' ) );
+		exit;
+	}
+	update_option( 'dcn_sheet_url', $url, false );
+	// 2.13: optional second tab with articles.
+	$art = esc_url_raw( trim( wp_unslash( $_POST['dcn_articles_url'] ?? '' ) ) );
+	update_option( 'dcn_articles_url', $art && dcn_sheet_csv_url( $art ) ? $art : '', false );
+	// 2.13.7: optional update link (one-click plugin updates).
+	$upd = esc_url_raw( trim( wp_unslash( $_POST['dcn_update_url'] ?? '' ) ) );
+	if ( $upd !== (string) get_option( 'dcn_update_url', '' ) ) {
+		update_option( 'dcn_update_url', preg_match( '#^https://#i', $upd ) ? $upd : '', false );
+		delete_transient( 'dcn_update_manifest' );
+		delete_site_transient( 'update_plugins' );
+	}
+	$back = admin_url( 'edit.php?post_type=dcn_store&page=dcn-sheet' );
+	if ( $url && ! empty( $_POST['dcn_sync_now'] ) ) {
+		$sum = dcn_sheet_sync( false );
+		if ( function_exists( 'dcn_articles_sync' ) ) {
+			dcn_articles_sync();
+		}
+		// Pictures: the page carries on by itself (logos first, then banners & products).
+		$ids = (array) ( $sum['new_ids'] ?? array() );
+		$all = array_values( array_filter( (array) get_option( 'dcn_sheet_store_ids', array() ), function ( $id ) {
+			return ! get_post_meta( $id, '_dcn_media_checked', true ) || ( ! has_post_thumbnail( $id ) && ! dcn_store_photo_id( $id ) );
+		} ) );
+		$need_logo = array_values( array_filter( array_merge( $ids, $all ), function ( $id ) {
+			return ! has_post_thumbnail( $id );
+		} ) );
+		if ( $need_logo ) {
+			dcn_queue_start( 'logo', $need_logo, array(), true, array_unique( array_merge( $ids, $all ) ) );
+		} elseif ( $all ) {
+			dcn_queue_start( 'media', $all );
+		}
+		$back = add_query_arg( 'dcn_sheet_msg', 'synced', $back );
+	} else {
+		$back = add_query_arg( 'dcn_sheet_msg', 'saved', $back );
+	}
+	wp_safe_redirect( $back );
+	exit;
+}
+
+function dcn_sheet_page() {
+	$url = (string) get_option( 'dcn_sheet_url', '' );
+	$log = (array) get_option( 'dcn_sheet_log', array() );
+	$msg = sanitize_key( $_GET['dcn_sheet_msg'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification
+	$next = wp_next_scheduled( 'dcn_sheet_sync_event' );
+	?>
+	<div class="wrap">
+		<h1>Google Sheet Sync</h1>
+		<?php if ( 'badlink' === $msg ) : ?>
+			<div class="notice notice-error"><p>That is not a Google Sheets link. Copy the link from the address bar of the sheet.</p></div>
+		<?php elseif ( 'saved' === $msg ) : ?>
+			<div class="notice notice-success"><p>Saved.</p></div>
+		<?php elseif ( 'synced' === $msg && $log ) : ?>
+			<div class="notice notice-<?php echo $log[0]['errors'] ? 'warning' : 'success'; ?>"><p><strong>Sync finished.</strong> <?php echo esc_html( dcn_sheet_summary( $log[0] ) ); ?></p></div>
+		<?php endif; ?>
+		<p>Your team adds brands to the Google Sheet; the site reads it <strong>twice a day</strong> by itself (or now, with the button).</p>
+		<ul style="list-style:disc;margin-left:20px">
+			<li><strong>New row</strong> &rarr; a new store and code are added; logo, banner and products are fetched from the brand's website.</li>
+			<li><strong>Changed code or link</strong> &rarr; updated on the site. A changed OFFER (e.g. 10% &rarr; 15%) becomes a new offer and the old one goes offline.</li>
+			<li><strong>Row deleted</strong> &rarr; that code is taken offline (moved to Coupons &gt; Drafts). Nothing is deleted. Stores are never removed.</li>
+			<li>Stores and codes added by hand in WordPress are never touched by the sync.</li>
+		</ul>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="dcn_sheet_save">
+			<?php wp_nonce_field( 'dcn_sheet' ); ?>
+			<table class="form-table" role="presentation">
+				<tr><th scope="row"><label for="dcn_sheet_url">Google Sheet link</label></th>
+					<td><input type="url" class="large-text" id="dcn_sheet_url" name="dcn_sheet_url" value="<?php echo esc_attr( $url ); ?>" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+					<p class="description">In Google Sheets: <em>Share &gt; General access &gt; Anyone with the link (Viewer)</em>. The first tab is read (or the tab open in the link).</p></td></tr>
+				<tr><th scope="row"><label for="dcn_articles_url">Articles tab (optional)</label></th>
+					<td><input type="url" class="large-text" id="dcn_articles_url" name="dcn_articles_url" value="<?php echo esc_attr( (string) get_option( 'dcn_articles_url', '' ) ); ?>" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=...">
+					<p class="description">Link of the <em>BÀI VIẾT</em> tab (open the tab, copy the address). Columns: <code>SLUG</code>, <code>TIÊU ĐỀ</code>, <code>LOẠI</code>, <code>SỰ KIỆN</code>, <code>MÔ TẢ</code>, <code>NỘI DUNG</code>, <code>CỬA HÀNG</code>, <code>ĐĂNG</code> (auto / draft). Drafts appear in the CẢNH BÁO report with a one-click publish link.
+					<?php $al = (array) get_option( 'dcn_articles_last', array() ); if ( ! empty( $al['time'] ) ) { echo '<br>Last read: ' . esc_html( mysql2date( 'M j, H:i', $al['time'] ) ) . ' - new ' . (int) $al['new'] . ', updated ' . (int) $al['updated'] . ', published ' . (int) $al['published'] . ', drafts ' . (int) $al['drafts'] . ( $al['error'] ? ' - ' . esc_html( $al['error'] ) : '' ); } ?></p></td></tr>
+				<tr><th scope="row"><label for="dcn_update_url">Plugin update link (optional)</label></th>
+					<td><input type="url" class="large-text" id="dcn_update_url" name="dcn_update_url" value="<?php echo esc_attr( (string) get_option( 'dcn_update_url', '' ) ); ?>" placeholder="https://.../dcenova-update.json">
+					<p class="description">Leave empty unless Claude gives you a link. With it, new versions of this plugin appear in <em>Plugins</em> with the normal <strong>Update now</strong> button - no zip upload.<?php $um = function_exists( 'dcn_update_manifest' ) ? dcn_update_manifest() : null; if ( $um ) { echo '<br>Latest version at the link: <strong>' . esc_html( $um['version'] ) . '</strong> (installed: ' . esc_html( DCN_VERSION ) . ').'; } ?></p></td></tr>
+				<tr><th scope="row">Columns</th><td><p class="description">Required: <code>TÊN DỰ ÁN</code> (brand name). Used: <code>LINK REF</code>, <code>MÃ COUPON</code>, <code>OFFER</code> (e.g. 10% or $15), <code>NETWORK</code>. Optional extra columns: <code>DANH MỤC</code> (category, several with |), <code>WEBSITE</code> (needed when LINK REF is a short link like snwbl.io / goaff.pro), <code>KHU VỰC</code> (region), <code>HẾT HẠN</code> (expiry, YYYY-MM-DD).</p></td></tr>
+			</table>
+			<p>
+				<?php submit_button( 'Save', 'secondary', 'dcn_save_only', false ); ?>
+				<?php submit_button( 'Save & sync now', 'primary', 'dcn_sync_now', false ); ?>
+			</p>
+		</form>
+		<?php if ( $url && $next ) : ?>
+			<p>Next automatic sync: <?php echo esc_html( wp_date( 'M j, H:i', $next ) ); ?> (runs by itself).</p>
+		<?php endif; ?>
+		<?php if ( $log ) : ?>
+			<h2>Recent syncs</h2>
+			<table class="widefat striped" style="max-width:900px"><thead><tr><th>When</th><th>Result</th></tr></thead><tbody>
+			<?php foreach ( $log as $l ) : ?>
+				<tr><td><?php echo esc_html( mysql2date( 'M j, H:i', $l['time'] ) ); ?></td><td><?php echo esc_html( dcn_sheet_summary( $l ) ); ?></td></tr>
+			<?php endforeach; ?>
+			</tbody></table>
+		<?php endif; ?>
+	</div>
+	<?php
+}
+
+function dcn_sheet_summary( $l ) {
+	$t = sprintf( 'New stores: %d · New codes: %d · Updated: %d · Taken offline: %d.', $l['stores'], $l['created'], $l['updated'], $l['removed'] );
+	if ( ! empty( $l['new'] ) ) {
+		$t .= ' New: ' . implode( ', ', array_slice( $l['new'], 0, 15 ) ) . ( count( $l['new'] ) > 15 ? '…' : '' ) . '.';
+	}
+	if ( ! empty( $l['errors'] ) ) {
+		$t .= ' Problems: ' . implode( ' | ', array_slice( $l['errors'], 0, 5 ) );
+	}
+	return $t;
+}
+
+
+/** Title of a code whose saving is not known yet. */
+function dcn_placeholder_title( $store ) {
+	$store = trim( wp_strip_all_tags( (string) $store ) );
+	return '' !== $store ? $store . ' Promo Code' : 'Promo Code';
+}

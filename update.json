@@ -1,0 +1,6 @@
+{
+  "version": "2.14.0",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.14.0.zip",
+  "sha256": "f824a01d1c722286ced24e28b5173f91e7003a2ddfb55640a8846190d8395115",
+  "notes": "2.14.0: Get Code shows the code first (no auto copy, no auto open). Copy reports the real result. 'Copied X times' removed. Verified badge only for offers checked by hand. Safer /go/ links. New Stores > Settings with Tracking Mode (default legacy). Data Layer dcn_v1 (only in data_layer mode)."
+}

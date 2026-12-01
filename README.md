@@ -1,2 +1,27 @@
-# dcenova-coupons-releases
-DCENOVA Coupons - ban phat hanh plugin (update.json + zip)
+# DCENOVA Coupons – WordPress plugin
+
+Plugin chạy trên https://dcenova.com (cửa hàng, coupon, deal, link /go/).
+Kho này chỉ dùng để **phát hành**: WordPress đọc `update.json` và hiện nút **Update now** trong Plugins.
+
+| Thư mục / file | Dùng để làm gì |
+|---|---|
+| `update.json` | Phiên bản mới nhất, link tải ZIP, mã sha256 (plugin 2.14.0 trở lên kiểm tra mã này trước khi cài) |
+| `releases/` | File ZIP từng phiên bản |
+| `dcenova-coupons/` | Mã nguồn của phiên bản mới nhất (đúng nội dung file ZIP) |
+
+**Update link** (dán vào WordPress → Stores → Google Sheet Sync → ô update link):
+
+```
+https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/update.json
+```
+
+## Quy tắc phát hành
+1. Chỉ đưa phiên bản lên `update.json` **sau khi chủ web duyệt**.
+2. Tắt cập nhật tự động của plugin trong WordPress (Plugins → Disable auto-updates): web chỉ cập nhật khi chủ web bấm **Update now**.
+3. Mỗi lần phát hành: ZIP mới vào `releases/`, cập nhật `dcenova-coupons/`, cập nhật `update.json` (version, package, sha256, notes).
+4. Toàn bộ bối cảnh (bàn giao, nhật ký, kiểm thử, diff) được lưu ở kho riêng của chủ web, không ở đây.
+
+## Phiên bản
+| Phiên bản | Ngày | Ghi chú |
+|---|---|---|
+| 2.14.0 | 30/11/2026 | Get Code hiện mã trước; Copy báo đúng; Verified trung thực; /go/ an toàn hơn; Settings + Tracking Mode; Data Layer dcn_v1. Xem `dcenova-coupons/readme.txt` |

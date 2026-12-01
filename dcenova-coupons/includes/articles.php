@@ -1,0 +1,192 @@
+<?php
+/**
+ * 2.13: articles from a Google Sheet tab ("BÀI VIẾT"), written there by the reviewer (Claude) on a schedule.
+ * Columns (any order): SLUG, TIÊU ĐỀ, LOẠI (roundup / guide / event), SỰ KIỆN (e.g. black-friday), MÔ TẢ,
+ * NỘI DUNG (HTML, may use [dcenova_product] boxes), CỬA HÀNG (names, separated with |), ĐĂNG (auto / draft).
+ * - ĐĂNG = auto and the article has a "How we picked" part -> published by itself; otherwise saved as a Draft.
+ * - Drafts are listed in the Google Sheet report with a one-click "publish" link (owner logged in).
+ * - A changed row updates the same article (matched by SLUG). Rows are never deleted from the site.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/** Read the articles tab. @return array|WP_Error rows with keys slug, title, type, event, excerpt, content, stores, publish. */
+function dcn_article_rows( $tab_url ) {
+	$csv = dcn_sheet_csv_url( $tab_url );
+	if ( ! $csv ) {
+		return new WP_Error( 'articles', 'Not a Google Sheets tab link.' );
+	}
+	$res = wp_remote_get( $csv, array( 'timeout' => 25, 'redirection' => 5 ) );
+	if ( is_wp_error( $res ) ) {
+		return $res;
+	}
+	$body = (string) wp_remote_retrieve_body( $res );
+	if ( 200 !== (int) wp_remote_retrieve_response_code( $res ) || false !== stripos( $body, '<html' ) ) {
+		return new WP_Error( 'articles', 'Could not read the articles tab (share the sheet: Anyone with the link - Viewer).' );
+	}
+	$fh = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	rewind( $fh );
+	$header = fgetcsv( $fh, 0, ',', '"', '\\' );
+	if ( ! $header ) {
+		return array();
+	}
+	$keys = array_map( 'dcn_sheet_key', $header );
+	$map  = array(
+		'slug'    => array( 'slug', 'duong dan' ),
+		'title'   => array( 'tieu de', 'title' ),
+		'type'    => array( 'loai', 'type' ),
+		'event'   => array( 'su kien', 'event' ),
+		'excerpt' => array( 'mo ta', 'excerpt', 'description' ),
+		'content' => array( 'noi dung', 'content' ),
+		'stores'  => array( 'cua hang', 'stores', 'store' ),
+		'publish' => array( 'dang', 'publish' ),
+	);
+	$col = array();
+	foreach ( $map as $f => $names ) {
+		foreach ( $names as $n ) {
+			$i = array_search( $n, $keys, true );
+			if ( false !== $i ) {
+				$col[ $f ] = $i;
+				break;
+			}
+		}
+	}
+	if ( ! isset( $col['title'], $col['content'] ) ) {
+		return new WP_Error( 'articles', 'The articles tab needs at least TIÊU ĐỀ and NỘI DUNG columns.' );
+	}
+	$rows = array();
+	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
+		$row = array();
+		foreach ( array_keys( $map ) as $f ) {
+			$row[ $f ] = isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) $cells[ $col[ $f ] ] ) : '';
+		}
+		if ( '' === $row['title'] || '' === $row['content'] ) {
+			continue;
+		}
+		$row['slug'] = sanitize_title( '' !== $row['slug'] ? $row['slug'] : $row['title'] );
+		$rows[]      = $row;
+	}
+	fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	return $rows;
+}
+
+/** Create / update the articles of the tab. @return array summary. */
+function dcn_articles_sync() {
+	$url = (string) get_option( 'dcn_articles_url', '' );
+	$sum = array( 'new' => 0, 'updated' => 0, 'published' => 0, 'drafts' => 0, 'error' => '' );
+	if ( '' === $url ) {
+		return $sum;
+	}
+	$rows = dcn_article_rows( $url );
+	if ( is_wp_error( $rows ) ) {
+		$sum['error'] = $rows->get_error_message();
+		update_option( 'dcn_articles_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
+		return $sum;
+	}
+	foreach ( $rows as $row ) {
+		$content = wp_kses_post( $row['content'] );
+		$hash    = md5( $row['title'] . '|' . $row['excerpt'] . '|' . $content );
+		$found   = get_posts(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+				'posts_per_page' => 1,
+				'meta_key'       => '_dcn_article_key', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'     => $row['slug'], // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+		$auto    = in_array( dcn_sheet_key( $row['publish'] ), array( 'auto', 'tu dong', 'yes', 'publish', 'dang' ), true );
+		// Never publish by itself an article without the "How we picked" part (honesty rule for guides).
+		$ok_auto = $auto && false !== stripos( wp_strip_all_tags( $content ), 'how we picked' );
+		if ( $found ) {
+			$post = $found[0];
+			if ( get_post_meta( $post->ID, '_dcn_article_hash', true ) === $hash ) {
+				continue;
+			}
+			wp_update_post(
+				array(
+					'ID'           => $post->ID,
+					'post_title'   => $row['title'],
+					'post_excerpt' => $row['excerpt'],
+					'post_content' => $content,
+				)
+			);
+			update_post_meta( $post->ID, '_dcn_article_hash', $hash );
+			++$sum['updated'];
+			$id = $post->ID;
+		} else {
+			$id = wp_insert_post(
+				array(
+					'post_type'     => 'post',
+					'post_status'   => $ok_auto ? 'publish' : 'draft',
+					'post_title'    => $row['title'],
+					'post_name'     => $row['slug'],
+					'post_excerpt'  => $row['excerpt'],
+					'post_content'  => $content,
+					'post_category' => function_exists( 'dcn_guides_term_id' ) && dcn_guides_term_id() ? array( dcn_guides_term_id() ) : array(),
+				)
+			);
+			if ( ! $id || is_wp_error( $id ) ) {
+				continue;
+			}
+			update_post_meta( $id, '_dcn_article_key', $row['slug'] );
+			update_post_meta( $id, '_dcn_article_hash', $hash );
+			++$sum['new'];
+			++$sum[ $ok_auto ? 'published' : 'drafts' ];
+		}
+		update_post_meta( $id, '_dcn_article_type', sanitize_key( $row['type'] ) );
+		if ( '' !== $row['event'] ) {
+			update_post_meta( $id, '_dcn_article_event', sanitize_title( $row['event'] ) );
+		}
+		// Picture: the banner of the first store in the article (brand's own picture), when it has none.
+		if ( ! has_post_thumbnail( $id ) && function_exists( 'dcn_guide_fallback_image_id' ) ) {
+			$img = dcn_guide_fallback_image_id( $id );
+			if ( $img ) {
+				set_post_thumbnail( $id, $img );
+			}
+		}
+	}
+	update_option( 'dcn_articles_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
+	dcn_bump_cache_version();
+	return $sum;
+}
+add_action( 'dcn_sheet_sync_event', 'dcn_articles_sync', 20 );
+
+/* ---------- One-click publish from the Google Sheet report ---------- */
+
+function dcn_quick_publish_url( $post_id ) {
+	return add_query_arg(
+		array(
+			'action' => 'dcn_quick_publish',
+			'id'     => (int) $post_id,
+			'sig'    => hash_hmac( 'sha256', 'publish|' . (int) $post_id, dcn_report_token() ),
+		),
+		admin_url( 'admin-post.php' )
+	);
+}
+
+add_action( 'admin_post_dcn_quick_publish', 'dcn_quick_publish' );
+function dcn_quick_publish() {
+	$id  = absint( $_GET['id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification
+	$sig = sanitize_text_field( wp_unslash( $_GET['sig'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+	if ( ! $id || ! hash_equals( hash_hmac( 'sha256', 'publish|' . $id, dcn_report_token() ), $sig ) || ! current_user_can( 'publish_post', $id ) ) {
+		wp_die( 'This publish link is not valid.' );
+	}
+	if ( 'draft' === get_post_status( $id ) || 'pending' === get_post_status( $id ) ) {
+		wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ) );
+	}
+	wp_safe_redirect( get_permalink( $id ) );
+	exit;
+}
+/* Not logged in yet: log in first, then the same link publishes. */
+add_action( 'admin_post_nopriv_dcn_quick_publish', 'dcn_quick_publish_login' );
+function dcn_quick_publish_login() {
+	$back = add_query_arg( array_map( 'sanitize_text_field', wp_unslash( $_GET ) ), admin_url( 'admin-post.php' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+	wp_safe_redirect( wp_login_url( $back ) );
+	exit;
+}
+
+/* IndexNow (Bing) and sitemap dates are handled in seo.php. Drafts are listed in the owner's report (store-check.php). */
