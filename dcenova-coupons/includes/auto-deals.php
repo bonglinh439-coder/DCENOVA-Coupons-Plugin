@@ -66,6 +66,9 @@ function dcn_find_store_deals( $store_id ) {
 	}
 	// 2.15.1: sales written in the store's announcement bar ("Cyber Monday: Buy One, Get Second 20% OFF").
 	foreach ( dcn_find_banner_offers( $home['html'], $store_id ) as $kind => $offer ) {
+		if ( isset( $found[ $kind ] ) ) {
+			continue; // the homepage check already found this kind (sign-up)
+		}
 		$offer['source'] = $home['url'];
 		$found[ $kind ]  = $offer;
 	}
@@ -530,7 +533,7 @@ function dcn_find_banner_offers( $html, $store_id = 0 ) {
 		}
 	}
 	foreach ( dcn_banner_texts( $html ) as $s ) {
-		if ( count( $offers ) >= 2 ) {
+		if ( isset( $offers['promo'], $offers['promo2'] ) ) {
 			break;
 		}
 		$promo = preg_match( '/\bbuy\s+(?:one|1|two|2|three|3|any)\b.{0,40}?\bget\b.{0,40}?(?:free|\d{1,2}\s?%\s*off|half\s+off|50%)/i', $s )
@@ -540,8 +543,20 @@ function dcn_find_banner_offers( $html, $store_id = 0 ) {
 		if ( ! $promo ) {
 			continue;
 		}
-		if ( preg_match( '/\bfirst\s+(?:order|purchase)\b/i', $s ) && preg_match( '/sign\s?up|subscribe|join|newsletter|email/i', $s ) ) {
-			continue; // a sign-up offer: dcn_find_text_offers
+		// 2.15.2: first-order / new-customer / newsletter offers are one "sign-up" offer, not banner sales.
+		if ( preg_match( '/\bfirst\s+(?:order|purchase)\b|\bnew\s+(?:users?|customers?|members?)\b|sign(?:ing)?\s?up|subscri|newsletter|\bjoin\b/i', $s ) ) {
+			if ( ! isset( $offers['signup'] ) && preg_match( '/(?<![\d.])(\d{1,2})\s?%\s*off/i', $s, $sm ) ) {
+				$first             = preg_match( '/\bfirst\s+(?:order|purchase)\b/i', $s );
+				$offers['signup'] = array(
+					'title'    => $sm[1] . '% Off ' . ( $first ? 'Your First Order' : 'for New Customers' ) . ( preg_match( '/sign(?:ing)?\s?up|subscri|newsletter|\bjoin\b/i', $s ) ? ' When You Sign Up' : '' ),
+					'type'     => 'signup',
+					'code'     => '',
+					'region'   => '',
+					'sentence' => $s,
+					'check'    => false,
+				);
+			}
+			continue;
 		}
 		if ( preg_match_all( '/(?<![\d.])(\d{1,3})\s?%/', $s, $p ) && max( array_map( 'intval', $p[1] ) ) > 60 ) {
 			continue; // over 60% is often an inflated price: leave it to Claude
@@ -582,12 +597,17 @@ function dcn_find_banner_offers( $html, $store_id = 0 ) {
 /** A tidy title from a banner sentence: "CYBER MONDAY SALE BUY ONE, GET SECOND 20% OFF" -> "Cyber Monday Sale Buy One, Get Second 20% Off". */
 function dcn_banner_title( $s ) {
 	$s = preg_replace( '/[\x{1F000}-\x{1FFFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]/u', '', (string) $s ); // no emoji in titles
+	$s = preg_replace( '/[\x{2190}-\x{21FF}\x{2794}-\x{27BF}»›>]+/u', ' ', (string) $s ); // arrows ("Up to 50% Off →")
 	$s = trim( preg_replace( '/\s+/u', ' ', $s ), " .!-–—:" );
+	$s = preg_replace( '/^(?:for|enjoy|get|save|shop)\s+(?=(?:up\s+to\s+)?\$?\d)/i', '', $s ); // "for 35% off ..." -> "35% off ..."
+	$s = preg_replace( '/,(?=\S)/', ', ', $s );
 	if ( strtoupper( $s ) === $s ) {
 		$s = ucwords( strtolower( $s ) );
 		$s = preg_replace_callback( '/\b(bogo|usa|us|uk|eu)\b/i', fn( $m ) => strtoupper( $m[1] ), $s );
 	}
 	$s = preg_replace( '/\bOFF\b/', 'Off', $s );
+	$s = preg_replace_callback( '/\b([A-Z]{3,})\b/', fn( $m ) => in_array( $m[1], array( 'BOGO', 'USA', 'DCENOVA' ), true ) ? $m[1] : ucfirst( strtolower( $m[1] ) ), $s ); // "2 ITEMS" -> "2 Items"
+	$s = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( mb_substr( $s, 0, 1 ) ) . mb_substr( $s, 1 ) : ucfirst( $s );
 	if ( strlen( $s ) > 90 ) {
 		$s = rtrim( substr( $s, 0, strrpos( substr( $s, 0, 90 ), ' ' ) ), ' ,;:' ) . '…';
 	}
