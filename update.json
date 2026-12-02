@@ -1,6 +1,6 @@
 {
-  "version": "2.15.2",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.2.zip",
-  "sha256": "c5d9ee27dcdfe86047eaf6e8c12dfb45ecf783868249bddfc71679cda2fa568b",
-  "notes": "2.15.2: announcement-bar lines about a first order / new customers / newsletter become one sign-up offer; tidier banner deal titles (no arrows or half sentences). Includes 2.15.1 and 2.15.0. Tracking unchanged."
+  "version": "2.15.3",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.3.zip",
+  "sha256": "611975066f294dba8541257cc3a95af8081d6b499583b87fffa6644764899431",
+  "notes": "2.15.3: the Load more offers button showed twice on the Coupons and Deals pages; now once. Includes 2.15.2 (tidier banner deal titles). Tracking unchanged."
 }

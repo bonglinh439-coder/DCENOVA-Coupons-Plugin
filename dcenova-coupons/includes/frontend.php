@@ -576,6 +576,10 @@ function dcn_sc_coupons( $atts ) {
 		if ( ! $tools ) {
 			$html = preg_replace( '/<div class="dcn-list">/', '<div class="dcn-list" data-dcn-more="' . $per . '">', $html, 1 );
 		}
+	}
+	// 2.15.3: lists with the sort/filter bar (Coupons, Deals) get their "Load more" button from the script; a second
+	// button from here showed up twice on those pages.
+	if ( count( $coupons ) > $per && ! $tools ) {
 		$html = substr( $html, 0, -strlen( '</div>' ) ) . '<p class="dcn-more-wrap"><button type="button" class="dcn-btn dcn-btn--outline dcn-more">Load more offers (<span>' . ( count( $coupons ) - $per ) . '</span> more)</button></p></div>';
 	}
 	return $html;

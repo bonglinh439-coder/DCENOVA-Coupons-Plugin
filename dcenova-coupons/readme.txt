@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.15.2
+Stable tag: 2.15.3
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.15.3 =
+* Coupons and Deals pages showed the "Load more offers" button twice (one under the list, one under the commission note). Now only the working one under the list is shown. Nothing else changed; tracking unchanged.
+
 = 2.15.2 =
 Found by checking the live site the morning after 2.15.1:
 * Announcement-bar lines about a first order, new customers or a newsletter become one sign-up offer ("35% Off for New Customers") instead of extra sales with half sentences ("for 35% off your first order").
