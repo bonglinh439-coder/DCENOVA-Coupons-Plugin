@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.15.3
+Stable tag: 2.15.4
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+= 2.15.4 =
+* A store page no longer shows the same free-shipping or sign-up offer twice: when Claude (MÃ CLAUDE TÌM) or the Sheet already has one, the automatic one is taken offline. Tracking unchanged.
+
 = 2.15.3 =
 * Coupons and Deals pages showed the "Load more offers" button twice (one under the list, one under the commission note). Now only the working one under the list is shown. Nothing else changed; tracking unchanged.
 

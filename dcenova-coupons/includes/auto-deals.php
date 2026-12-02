@@ -73,8 +73,26 @@ function dcn_find_store_deals( $store_id ) {
 		$found[ $kind ]  = $offer;
 	}
 
+	// 2.15.4: free shipping / sign-up offers already on the page from Claude (MÃ CLAUDE TÌM) or the Sheet are not
+	// shown a second time by this check ("Free Shipping On All Orders" + "Free Shipping on All Orders").
+	$covered = dcn_store_offer_types_covered( $store_id );
+	foreach ( array( 'shipping' => 'free_shipping', 'signup' => 'signup' ) as $kind => $type ) {
+		if ( isset( $covered[ $type ] ) ) {
+			unset( $found[ $kind ] );
+			$dupe = dcn_auto_deal( $store_id, $kind );
+			if ( $dupe && 'publish' === $dupe->post_status ) {
+				wp_update_post( array( 'ID' => $dupe->ID, 'post_status' => 'draft' ) );
+				update_post_meta( $dupe->ID, '_dcn_note', 'Taken offline on ' . dcn_today() . ': the same kind of offer is already on the store page from MÃ CLAUDE TÌM or the Sheet.' );
+				dcn_bump_cache_version();
+			}
+		}
+	}
+
 	foreach ( array( 'sale', 'shipping', 'gift', 'signup', 'promo', 'promo2' ) as $kind ) {
 		$existing = dcn_auto_deal( $store_id, $kind );
+		if ( ! isset( $found[ $kind ] ) && $existing && 'draft' === $existing->post_status && in_array( $kind, array( 'shipping', 'signup' ), true ) && isset( $covered[ 'shipping' === $kind ? 'free_shipping' : 'signup' ] ) ) {
+			continue; // taken offline above as a duplicate
+		}
 		if ( isset( $found[ $kind ] ) ) {
 			$id = dcn_save_auto_deal( $store_id, $kind, $found[ $kind ], $existing );
 			if ( $id && ! empty( $found[ $kind ]['code'] ) ) {
@@ -612,4 +630,30 @@ function dcn_banner_title( $s ) {
 		$s = rtrim( substr( $s, 0, strrpos( substr( $s, 0, 90 ), ' ' ) ), ' ,;:' ) . '…';
 	}
 	return $s;
+}
+
+/** 2.15.4: offer types (free_shipping, signup, ...) a store already shows from Claude or the Sheet: [ type => true ]. */
+function dcn_store_offer_types_covered( $store_id ) {
+	$out = array();
+	$ids = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 80,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_store_id', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => (int) $store_id, // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( get_post_meta( $id, '_dcn_auto', true ) || ( ! get_post_meta( $id, '_dcn_claude', true ) && ! get_post_meta( $id, '_dcn_sheet', true ) ) ) {
+			continue;
+		}
+		$exp = (string) get_post_meta( $id, '_dcn_expiry', true );
+		if ( '' !== $exp && $exp < dcn_today() ) {
+			continue; // expired offers do not count
+		}
+		$out[ (string) get_post_meta( $id, '_dcn_type', true ) ] = true;
+	}
+	return $out;
 }

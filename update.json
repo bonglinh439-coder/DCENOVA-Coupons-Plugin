@@ -1,6 +1,6 @@
 {
-  "version": "2.15.3",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.3.zip",
-  "sha256": "611975066f294dba8541257cc3a95af8081d6b499583b87fffa6644764899431",
-  "notes": "2.15.3: the Load more offers button showed twice on the Coupons and Deals pages; now once. Includes 2.15.2 (tidier banner deal titles). Tracking unchanged."
+  "version": "2.15.4",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.4.zip",
+  "sha256": "180b22a08fc88c04b34bb05e37d99c0665bf622f32f6edaef8eda002dd8028db",
+  "notes": "2.15.4: a store page no longer shows the same free-shipping or sign-up offer twice (the automatic one steps aside when Claude or the Sheet has one). Tracking unchanged."
 }
