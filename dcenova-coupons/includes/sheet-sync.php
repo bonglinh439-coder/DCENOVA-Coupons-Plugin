@@ -280,6 +280,23 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		if ( $existing ) {
 			dcn_store_follow_sheet_name( $existing, $row['store_name'] );
 		}
+		// 2.15.5: the owner empties MÃ COUPON when the code stops working. The offer becomes an honest deal: no
+		// "Use code OLD" text and no saving that only the old code gave. Typing a code again makes it a code offer again.
+		if ( $existing ) {
+			if ( '' !== $row['coupon_code'] ) {
+				delete_post_meta( $existing, '_dcn_code_removed' );
+			} else {
+				if ( dcn_sheet_store_had_code( (int) $existing ) ) {
+					update_post_meta( $existing, '_dcn_code_removed', dcn_today() );
+				}
+				if ( get_post_meta( $existing, '_dcn_code_removed', true ) && ! preg_match( '/free shipping|free gift|bogo|buy one/i', (string) $row['title'] ) ) {
+					$clean_name           = sanitize_text_field( $row['store_name'] );
+					$row['title']         = sprintf( 'Shop %s Deals', $clean_name );
+					$row['title_unknown'] = false;
+					$row['description']   = sprintf( 'Shop %s through this link to get the current offer.', $clean_name );
+				}
+			}
+		}
 		if ( $issue ) {
 			$name_issues[] = array( 'line' => $row['line'], 'name' => sanitize_text_field( $row['store_name'] ), 'site' => $check_site, 'issue' => $issue );
 		}
@@ -593,6 +610,28 @@ function dcn_sheet_summary( $l ) {
 	return $t;
 }
 
+
+/** 2.15.5: true when one of the store's live Sheet offers still carries a code. */
+function dcn_sheet_store_had_code( $store_id ) {
+	$ids = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 5,
+			'fields'         => 'ids',
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				array( 'key' => '_dcn_store_id', 'value' => (int) $store_id ),
+				array( 'key' => '_dcn_sheet', 'value' => '1' ),
+			),
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( '' !== trim( (string) get_post_meta( $id, '_dcn_code', true ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
 
 /** Title of a code whose saving is not known yet. */
 function dcn_placeholder_title( $store ) {

@@ -38,6 +38,7 @@ function dcn_save_coupon_settings() {
 		update_option( 'dcn_pixabay_key', $pix, false );
 	}
 	// phpcs:enable
+	do_action( 'dcn_settings_save' ); // 2.15.5: extra settings (social links)
 	update_option( 'dcn_coupon_behavior', $new, true );
 	if ( $new['tracking_mode'] !== $before['tracking_mode'] ) {
 		// A dated note, so reports can be split "before / after" the switch.
@@ -112,6 +113,7 @@ function dcn_settings_page() {
 						<p class="description">Optional. Articles with no picture from the brand get a free photo of their topic (a Christmas article gets a Christmas photo). With this key the photo comes from <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">Pixabay</a> (free account &rarr; API docs page shows your key); without it, only from Openverse (public-domain photos). The photographer is credited under the article. Status: <strong><?php echo $has_pix ? 'key saved' : 'no key'; ?></strong>.</p>
 					</td>
 				</tr>
+				<?php do_action( 'dcn_settings_rows' ); // 2.15.5 ?>
 			</table>
 			<?php submit_button( 'Save settings' ); ?>
 		</form>

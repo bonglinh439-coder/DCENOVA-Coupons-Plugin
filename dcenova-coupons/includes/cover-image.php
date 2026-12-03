@@ -167,7 +167,7 @@ function dcn_draw_cover( $title, $store_ids, $date = '' ) {
 
 	// Footer line.
 	imageline( $img, 60, 560, $w - 60, 560, $soft );
-	imagettftext( $img, 18, 0, 60, 598, $soft, $med, 'Coupons & Deals from Top Global Stores' );
+	imagettftext( $img, 18, 0, 60, 598, $soft, $med, 'Shopping Guides, Coupons & Deals' ); // 2.15.5
 	$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	$box  = imagettfbbox( 18, 0, $med, $host );
 	imagettftext( $img, 18, 0, $w - 60 - abs( $box[2] - $box[0] ), 598, $soft, $med, $host );

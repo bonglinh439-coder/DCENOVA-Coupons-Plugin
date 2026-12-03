@@ -264,6 +264,9 @@ function dcn_claude_offers_sync() {
 		update_post_meta( $id, '_dcn_expiry', dcn_parse_date( $row['expiry'] ) );
 		$checked = dcn_parse_date( '' !== $row['checked'] ? $row['checked'] : $row['found'] );
 		update_post_meta( $id, '_dcn_verified', $checked ? $checked : dcn_today() );
+		if ( function_exists( 'dcn_event_expire_offer' ) ) {
+			dcn_event_expire_offer( $id ); // 2.15.5: an offer named after an event that is over stays expired
+		}
 	}
 	// Offers no longer in the tab: off the site (kept as drafts).
 	// 2.14.2: same safety as the main sheet - a half-empty download never takes Claude's offers off.

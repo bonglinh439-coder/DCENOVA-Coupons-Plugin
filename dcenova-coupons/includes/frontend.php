@@ -1754,7 +1754,7 @@ function dcn_meta_description() {
 	} elseif ( is_tax( 'dcn_category' ) ) {
 		$desc = sprintf( 'The latest %1$s coupon codes, deals and free shipping offers from top global stores, updated for %2$s.', single_term_title( '', false ), $month );
 	} elseif ( is_front_page() ) {
-		$desc = get_bloginfo( 'description' ) . ' - coupon codes, deals, free shipping and sign-up offers, updated every day.';
+		$desc = 'Shopping guides, coupon codes and deals from top global stores - buying tips, free shipping and sign-up offers, updated every day.'; // 2.15.5
 	}
 	if ( $desc ) {
 		echo '<meta name="description" content="' . esc_attr( wp_strip_all_tags( html_entity_decode( $desc ) ) ) . '">' . "\n";

@@ -575,6 +575,10 @@ function dcn_auto_update_home() {
 			do_action( 'litespeed_purge_all' ); // new version: visitors get fresh pages (LiteSpeed Cache)
 		}
 	);
+	// 2.15.5: the site's tagline follows the Shopping Guide direction (only when it is still the old default).
+	if ( 'Coupons & Deals from Top Global Stores' === html_entity_decode( (string) get_option( 'blogdescription' ), ENT_QUOTES, 'UTF-8' ) ) {
+		update_option( 'blogdescription', 'Shopping Guides, Coupons & Deals' );
+	}
 	// Old placeholder title -> honest one ("Exclusive" was not always true).
 	foreach ( get_posts( array( 'post_type' => 'dcn_coupon', 'post_status' => 'any', 'title' => 'Exclusive Discount Code', 'posts_per_page' => 200, 'fields' => 'ids' ) ) as $cid ) {
 		wp_update_post( array( 'ID' => $cid, 'post_title' => dcn_placeholder_title( get_the_title( (int) get_post_meta( $cid, '_dcn_store_id', true ) ) ) ) );

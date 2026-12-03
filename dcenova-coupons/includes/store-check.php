@@ -662,7 +662,14 @@ function dcn_owner_report_rows() {
 	// Articles waiting for the owner's "Publish" click (drafts and pending posts).
 	foreach ( get_posts( array( 'post_type' => 'post', 'post_status' => array( 'draft', 'pending' ), 'posts_per_page' => 50 ) ) as $p ) {
 		$link   = function_exists( 'dcn_quick_publish_url' ) ? dcn_quick_publish_url( $p->ID ) : admin_url( 'post.php?post=' . $p->ID . '&action=edit' );
-		$rows[] = array( 'ARTICLE TO PUBLISH', '', get_preview_post_link( $p ), html_entity_decode( get_the_title( $p ), ENT_QUOTES, 'UTF-8' ) . ' - read it (link in WEBSITE), then publish with ONE click: ' . $link );
+		$title = html_entity_decode( get_the_title( $p ), ENT_QUOTES, 'UTF-8' );
+		// 2.15.5: drafts written by Claude (BÀI VIẾT tab) are checked again by Claude the next morning and then
+		// published by themselves - nothing for the owner to do, unless that check has not happened for 2 days.
+		if ( get_post_meta( $p->ID, '_dcn_article_key', true ) && strtotime( $p->post_date ) > strtotime( dcn_add_days( dcn_today(), -2 ) . ' 00:00:00' ) ) {
+			$rows[] = array( 'ARTICLE IN REVIEW', '', get_preview_post_link( $p ), $title . ' - Claude checks it again tomorrow morning and then it is published by itself. Nothing to do.' );
+			continue;
+		}
+		$rows[] = array( 'ARTICLE TO PUBLISH', '', get_preview_post_link( $p ), $title . ' - read it (link in WEBSITE), then publish with ONE click: ' . $link );
 	}
 	// Codes whose saving is not known (OFFER cell empty and not found on the store's site).
 	foreach ( dcn_get_coupons( array( 'type' => 'code', 'limit' => 300, 'with_adult' => true ) ) as $c ) {
