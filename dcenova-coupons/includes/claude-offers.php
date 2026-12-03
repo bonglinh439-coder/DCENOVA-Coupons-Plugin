@@ -71,7 +71,21 @@ function dcn_claude_offer_rows( $tab_url ) {
 	$fh = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	rewind( $fh );
-	$header = fgetcsv( $fh, 0, ',', '"', '\\' );
+	// 2.15.6: the owner may keep a note row ("MỤC ĐÍCH TAB NÀY") above the column names: the header is the first
+	// of the top 5 rows that has a TÊN DỰ ÁN column.
+	$header     = false;
+	$header_row = 1;
+	for ( $i = 0; $i < 5; $i++ ) {
+		$try = fgetcsv( $fh, 0, ',', '"', '\\' );
+		if ( false === $try ) {
+			break;
+		}
+		if ( array_intersect( array_map( 'dcn_sheet_key', (array) $try ), array( 'ten du an', 'cua hang', 'store' ) ) ) {
+			$header     = $try;
+			$header_row = $i + 1;
+			break;
+		}
+	}
 	if ( ! $header ) {
 		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		return array();
@@ -106,7 +120,7 @@ function dcn_claude_offer_rows( $tab_url ) {
 		return new WP_Error( 'claude_offers', 'The MÃ CLAUDE TÌM tab needs TÊN DỰ ÁN, ƯU ĐÃI and LINK NGUỒN columns.' );
 	}
 	$rows = array();
-	$line = 1;
+	$line = $header_row; // 2.15.6: real Sheet row numbers when a note row is above the column names
 	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
 		++$line;
 		$row = array( 'line' => $line );

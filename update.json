@@ -1,6 +1,6 @@
 {
-  "version": "2.15.5",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.5.zip",
-  "sha256": "a451c12090e619ab991330b02620e6d33db0e31933b72a94297c347ef480d763",
-  "notes": "2.15.5: offers named after an event that is over (Black Friday, Christmas...) move to expired the next day; when the owner empties a code in the Sheet the offer becomes an honest deal; Claude's article drafts are no longer reported as 'waiting for you'; new tagline 'Shopping Guides, Coupons & Deals'; social links in the footer (Stores > Settings). Tracking, SEO tags and sitemap unchanged."
+  "version": "2.15.6",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.6.zip",
+  "sha256": "a84311495f50fc161cf49741ae482be7dabcd00b17762165f4f85338cbc6fdf1",
+  "notes": "2.15.6: the M\u00c3 CLAUDE T\u00ccM tab may keep a note row ('M\u1ee4C \u0110\u00cdCH TAB N\u00c0Y') above the column names. Includes 2.15.5. Tracking, SEO tags and sitemap unchanged."
 }
