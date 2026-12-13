@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.15.7 | 13/12/2026 | Mã Claude tìm và LINK ẢNH LOGO đọc mỗi giờ; tải logo như trình duyệt (Vivaia); mã Claude trùng tên với ưu đãi khác ghi rõ "Public Code From …'s Website"; mọi tab được có dòng ghi chú trên cùng; danh sách ưu đãi cho tab MÃ WEB TÌM và TẤT CẢ ƯU ĐÃI. Không đổi phần đo |
 | 2.15.4 | 02/12/2026 | Trang hãng không còn hiện 2 lần cùng một ưu đãi freeship/đăng ký (bản tự tìm nhường bản Claude/Sheet). Không đổi phần đo |
 | 2.15.3 | 02/12/2026 | Trang Coupons và Deals: nút "Load more offers" chỉ hiện 1 lần (trước bị 2 lần). Không đổi phần đo |
 | 2.15.2 | 02/12/2026 | Sale đầu trang: dòng ưu đãi đơn đầu tiên/khách mới gộp thành 1 ưu đãi đăng ký; tên deal gọn (bỏ mũi tên, bỏ nửa câu). Không đổi phần đo |
