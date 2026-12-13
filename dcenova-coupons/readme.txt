@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.15.7
+Stable tag: 2.15.8
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,12 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.15.8 =
+* Sheet column "Giảm Giá Khác": a saving the brand gives through the partner link (no code) is shown as a deal "15% Off Through Our Link", no code to type. With a code in the same row it is a second offer.
+* A banner or sale deal with the same top figure as a deal from MÃ CLAUDE TÌM or the Sheet is not shown twice.
+* Old imported free-shipping / sign-up offers that repeat a row in MÃ CLAUDE TÌM are taken offline.
+
 = 2.15.7 =
 * MÃ CLAUDE TÌM is read every hour (was twice a day): a row marked "hết" leaves the store page within the hour. Rows that did not change are not written again, so the page cache is not cleared every hour.
 * LINK ẢNH LOGO (main tab) is read every hour too; only new or changed logo links are downloaded. The rest of the Sheet stays twice a day.
