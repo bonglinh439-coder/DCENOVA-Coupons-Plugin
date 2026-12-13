@@ -1,6 +1,6 @@
 {
-  "version": "2.15.7",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.7.zip",
-  "sha256": "83e2987a30f2f0565837d5b7591c3930025ee651312248d6a6a1f868a3066cbb",
-  "notes": "2.15.7: M\u00c3 CLAUDE T\u00ccM and LINK \u1ea2NH LOGO read every hour; logos downloaded like a browser; Claude's code with the same title as another offer says it is a public code; note rows above column names allowed on every tab; 'Shopping tips at {Store}' box from the M\u1eb8O MUA tab; offer lists for the Sheet tabs M\u00c3 WEB T\u00ccM and T\u1ea4T C\u1ea2 \u01afU \u0110\u00c3I. deals found in banners that name an event that is over are taken offline. Tracking, SEO tags and sitemap unchanged."
+  "version": "2.15.8",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.8.zip",
+  "sha256": "d7b97b9b0d12caf3df1ddf3f511b0d4a9c5010e9b4d09be66b57bb09f2fbbe66",
+  "notes": "2.15.8: Sheet column \"Giảm Giá Khác\" (saving through the partner link, no code) shown as a deal \"15% Off Through Our Link\"; a banner/sale deal with the same figure as a Claude/Sheet deal is not shown twice; old imported duplicates of Claude free-shipping/sign-up rows taken offline. 2.15.7: MÃ CLAUDE TÌM and LINK ẢNH LOGO read every hour; logos downloaded like a browser; Claude's code with the same title as another offer says it is a public code; note rows above column names allowed on every tab; 'Shopping tips at {Store}' box from the MẸO MUA tab; offer lists for the Sheet tabs MÃ WEB TÌM and TẤT CẢ ƯU ĐÃI. deals found in banners that name an event that is over are taken offline. Tracking, SEO tags and sitemap unchanged."
 }
