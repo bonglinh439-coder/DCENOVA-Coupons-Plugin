@@ -104,6 +104,46 @@ function dcn_sheet_offer_title( $offer, $store = '' ) {
 	return mb_substr( sanitize_text_field( $o ), 0, 90 );
 }
 
+/**
+ * 2.15.8: the offer a brand gives through the partner link (column "Giảm Giá Khác"): a deal, no code to type.
+ * The amount is read from the cell ("15%", "$10", "£5"), else from OFFER; the owner's Vietnamese words are never shown.
+ */
+function dcn_sheet_link_offer_title( $other, $offer = '' ) {
+	foreach ( array( (string) $other, (string) $offer ) as $txt ) {
+		if ( preg_match( '/(\d+(?:[.,]\d+)?)\s*%/u', $txt, $m ) ) {
+			return str_replace( ',', '.', $m[1] ) . '% Off Through Our Link';
+		}
+		if ( preg_match( '/(a\$|c\$|\$|£|€|₹)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(usd|aud|cad|gbp|eur|inr)\b/iu', $txt, $m ) ) {
+			$t = dcn_sheet_offer_title( trim( $m[0] ) );
+			return preg_replace( '/ Off Your Order$/', ' Off Through Our Link', $t );
+		}
+	}
+	$o = function_exists( 'remove_accents' ) ? remove_accents( strtolower( (string) $other ) ) : strtolower( (string) $other );
+	if ( preg_match( '/free\s*ship|mien phi (ship|van chuyen|giao)/u', $o ) ) {
+		return 'Free Shipping Through Our Link';
+	}
+	if ( preg_match( '/gift|qua( tang)?\b/u', $o ) ) {
+		return 'Free Gift Through Our Link';
+	}
+	return 'Exclusive Offer Through Our Link';
+}
+
+/** 2.15.8: turn a Sheet row into the "saving through our link" deal. */
+function dcn_sheet_link_offer_row( $row, $other, $offer, $name ) {
+	$clean = sanitize_text_field( $name );
+	$title = dcn_sheet_link_offer_title( $other, $offer );
+	$what  = preg_replace( '/ Through Our Link$/', '', $title );
+	$row['title']         = $title;
+	$row['title_unknown'] = false;
+	$row['offer_type']    = 'deal';
+	$row['link_offer']    = true;
+	$row['description']   = 'Exclusive Offer' === $what
+		? sprintf( 'No code needed: shop %s through our link to get this offer.', $clean )
+		: sprintf( 'No code needed: shop %s through our link and the %s is applied by the store.', $clean, strtolower( $what ) );
+	$row['terms']         = 'Applied through our partner link - there is no code to type. The store shows the final price at checkout.';
+	return $row;
+}
+
 /** Read the sheet and turn every row into a plugin import row. */
 function dcn_sheet_rows( $csv_url ) {
 	$res = wp_remote_get( $csv_url, array( 'timeout' => 20, 'redirection' => 5 ) );
@@ -137,6 +177,7 @@ function dcn_sheet_rows( $csv_url ) {
 		'description'    => array( 'description', 'mo ta', 'ghi chu mo ta' ),
 		'note'           => array( 'note', 'network', 'ghi chu' ),
 		'logo_url'       => array( 'link anh logo', 'anh logo', 'link logo', 'logo url', 'store logo url' ), // 2.14.8
+		'other_discount' => array( 'giam gia khac', 'uu dai khac', 'other discount', 'other offer' ), // 2.15.8
 	);
 	$col = array();
 	foreach ( $map as $field => $names ) {
@@ -189,6 +230,21 @@ function dcn_sheet_rows( $csv_url ) {
 		}
 		if ( '' !== $get( 'note' ) ) {
 			$row['note'] = 'Network: ' . $get( 'note' );
+		}
+		// 2.15.8: "Giảm Giá Khác" = a saving the brand gives through the partner LINK, not a code
+		// (e.g. "Tặng khách hàng 15% giảm giá thông qua link giới thiệu"). Without a code it IS the row's offer;
+		// with a code it is shown as a second offer next to the code.
+		$other = $get( 'other_discount' );
+		if ( '' !== $other && ! preg_match( '/^(khong|không|none|n\/a|-)$/iu', $other ) ) {
+			if ( '' === $code ) {
+				$row = dcn_sheet_link_offer_row( $row, $other, $get( 'offer' ), $name );
+			} else {
+				$rows[] = $row;
+				$extra  = dcn_sheet_link_offer_row( $row, $other, '', $name );
+				$extra['coupon_code'] = '';
+				unset( $extra['category'], $extra['logo_url'] );
+				$row = $extra;
+			}
 		}
 		$rows[] = $row;
 	}
@@ -284,7 +340,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		}
 		// 2.15.5: the owner empties MÃ COUPON when the code stops working. The offer becomes an honest deal: no
 		// "Use code OLD" text and no saving that only the old code gave. Typing a code again makes it a code offer again.
-		if ( $existing ) {
+		if ( $existing && empty( $row['link_offer'] ) ) {
 			if ( '' !== $row['coupon_code'] ) {
 				delete_post_meta( $existing, '_dcn_code_removed' );
 			} else {
@@ -333,13 +389,15 @@ function dcn_sheet_sync( $fetch_now = true ) {
 				$row['description'] = '' !== $row['coupon_code'] ? sprintf( 'Use code %s at checkout to save on your %s order.', $row['coupon_code'], $name ) : sprintf( 'Shop %s through this link to get the current offer.', $name );
 			}
 			$row['checked_date'] = dcn_today(); // the day it was added, not a fake "verified today"
-			$row['terms']        = 'Exclusions may apply - the store checks the code at checkout.';
+			if ( empty( $row['terms'] ) ) {
+				$row['terms'] = 'Exclusions may apply - the store checks the code at checkout.';
+			}
 		}
 		if ( '' === $row['affiliate_link'] ) {
 			unset( $row['affiliate_link'] ); // never wipe a link that is already on the site
 		}
 		$line = $row['line'];
-		unset( $row['line'] );
+		unset( $row['line'], $row['link_offer'] );
 		// Only a real link counts: notes such as "already has a logo" in that cell are ignored.
 		$logo_link = ( isset( $row['logo_url'] ) && preg_match( '#^https://\S+$#i', trim( $row['logo_url'] ) ) ) ? dcn_clean_url( $row['logo_url'] ) : '';
 		unset( $row['logo_url'] ); // handled here, not by the CSV importer

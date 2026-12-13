@@ -88,8 +88,34 @@ function dcn_find_store_deals( $store_id ) {
 		}
 	}
 
+	// 2.15.8: a banner / sale deal with the same top figure as a deal Claude or the Sheet already shows
+	// ("Up To 32% Off + Free Shipping Above $40" next to "Christmas Sale: Up To 32% Off") is not shown twice.
+	$pcts = dcn_store_deal_figures( $store_id );
+	foreach ( array( 'sale', 'promo', 'promo2' ) as $kind ) {
+		if ( ! isset( $found[ $kind ] ) || empty( $found[ $kind ]['title'] ) || ! empty( $found[ $kind ]['code'] ) ) {
+			continue;
+		}
+		$fig = dcn_offer_top_figure( $found[ $kind ]['title'] );
+		if ( '' !== $fig && isset( $pcts[ $fig ] ) ) {
+			unset( $found[ $kind ] );
+			$dupe = dcn_auto_deal( $store_id, $kind );
+			if ( $dupe && 'publish' === $dupe->post_status ) {
+				wp_update_post( array( 'ID' => $dupe->ID, 'post_status' => 'draft' ) );
+				update_post_meta( $dupe->ID, '_dcn_note', 'Taken offline on ' . dcn_today() . ': the same saving (' . $fig . ') is already on the store page from MÃ CLAUDE TÌM or the Sheet.' );
+				dcn_bump_cache_version();
+			}
+			$covered[ 'fig_' . $kind ] = true;
+		}
+	}
+	// 2.15.8: old offers from the first CSV import (October) that repeat a free-shipping / sign-up offer Claude
+	// keeps up to date are taken offline ("Free Worldwide Shipping on Orders Over $20" + "Free Shipping Over $20").
+	dcn_hide_old_import_dupes( $store_id, $covered );
+
 	foreach ( array( 'sale', 'shipping', 'gift', 'signup', 'promo', 'promo2' ) as $kind ) {
 		$existing = dcn_auto_deal( $store_id, $kind );
+		if ( ! isset( $found[ $kind ] ) && $existing && 'draft' === $existing->post_status && isset( $covered[ 'fig_' . $kind ] ) ) {
+			continue; // taken offline above as a duplicate
+		}
 		if ( ! isset( $found[ $kind ] ) && $existing && 'draft' === $existing->post_status && in_array( $kind, array( 'shipping', 'signup' ), true ) && isset( $covered[ 'shipping' === $kind ? 'free_shipping' : 'signup' ] ) ) {
 			continue; // taken offline above as a duplicate
 		}
@@ -656,4 +682,86 @@ function dcn_store_offer_types_covered( $store_id ) {
 		$out[ (string) get_post_meta( $id, '_dcn_type', true ) ] = true;
 	}
 	return $out;
+}
+
+
+/** 2.15.8: the biggest figure in an offer title ("Up To 32% Off" -> "32%", "Save $120" -> "$120"), '' if none. */
+function dcn_offer_top_figure( $title ) {
+	$t = html_entity_decode( (string) $title, ENT_QUOTES, 'UTF-8' );
+	if ( preg_match_all( '/(\d+(?:\.\d+)?)\s*%/', $t, $m ) ) {
+		return max( array_map( 'floatval', $m[1] ) ) . '%';
+	}
+	if ( preg_match_all( '/(?:a\$|c\$|\$|£|€)\s*([\d,]+(?:\.\d+)?)\s*off/iu', $t, $m ) ) {
+		return '$' . max( array_map( function ( $x ) { return (float) str_replace( ',', '', $x ); }, $m[1] ) ); // phpcs:ignore
+	}
+	return '';
+}
+
+/** 2.15.8: figures of the live deals Claude (MÃ CLAUDE TÌM) or the Sheet put on a store: [ "32%" => true ]. */
+function dcn_store_deal_figures( $store_id ) {
+	$out = array();
+	$ids = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 80,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_store_id', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => (int) $store_id, // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( get_post_meta( $id, '_dcn_auto', true ) || ( ! get_post_meta( $id, '_dcn_claude', true ) && ! get_post_meta( $id, '_dcn_sheet', true ) ) ) {
+			continue;
+		}
+		if ( 'deal' !== (string) get_post_meta( $id, '_dcn_type', true ) ) {
+			continue;
+		}
+		$exp = (string) get_post_meta( $id, '_dcn_expiry', true );
+		if ( '' !== $exp && $exp < dcn_today() ) {
+			continue;
+		}
+		$fig = dcn_offer_top_figure( get_the_title( $id ) );
+		if ( '' !== $fig ) {
+			$out[ $fig ] = true;
+		}
+	}
+	return $out;
+}
+
+/** 2.15.8: take offline old imported free-shipping / sign-up offers that Claude's own rows now cover. */
+function dcn_hide_old_import_dupes( $store_id, $covered ) {
+	$types = array_values( array_intersect( array( 'free_shipping', 'signup' ), array_keys( (array) $covered ) ) );
+	if ( ! $types ) {
+		return 0;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 80,
+			'fields'         => 'ids',
+			'meta_key'       => '_dcn_store_id', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => (int) $store_id, // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	$n = 0;
+	foreach ( $ids as $id ) {
+		if ( get_post_meta( $id, '_dcn_auto', true ) || get_post_meta( $id, '_dcn_claude', true ) || get_post_meta( $id, '_dcn_sheet', true ) ) {
+			continue;
+		}
+		if ( 'import' !== (string) get_post_meta( $id, '_dcn_verify_src', true ) || '' !== trim( (string) get_post_meta( $id, '_dcn_code', true ) ) ) {
+			continue; // only old imported offers without a code; never a code or something added by hand in WordPress
+		}
+		if ( ! in_array( (string) get_post_meta( $id, '_dcn_type', true ), $types, true ) ) {
+			continue;
+		}
+		wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+		update_post_meta( $id, '_dcn_note', 'Taken offline on ' . dcn_today() . ': the same kind of offer is on the store page from MÃ CLAUDE TÌM, kept up to date there.' );
+		++$n;
+	}
+	if ( $n ) {
+		dcn_bump_cache_version();
+	}
+	return $n;
 }
