@@ -53,8 +53,10 @@ function dcn_article_rows( $tab_url ) {
 	$fh = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	rewind( $fh );
-	$header = fgetcsv( $fh, 0, ',', '"', '\\' );
+	// 2.15.7: note rows above the column names are skipped (the header is the row with a TIÊU ĐỀ / SLUG column).
+	list( $header ) = dcn_csv_find_header( $fh, array( 'tieu de', 'title', 'slug', 'duong dan' ) );
 	if ( ! $header ) {
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		return array();
 	}
 	$keys = array_map( 'dcn_sheet_key', $header );

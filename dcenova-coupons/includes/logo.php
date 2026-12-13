@@ -256,7 +256,7 @@ function dcn_fetch_store_logo( $store_id, $logo_url = '', $force = false ) {
 	$files = array();
 	$last  = null;
 	foreach ( array_slice( $candidates, 0, 5 ) as $i => $url ) {
-		$tmp = download_url( $url, 12 );
+		$tmp = dcn_download_url( $url, 12 );
 		if ( is_wp_error( $tmp ) ) {
 			$last = $tmp;
 			continue;
@@ -601,7 +601,7 @@ function dcn_detect_brand_color( $store_id ) {
 /** Download one image and set it as the store logo (kept for the CSV logo column and old code). */
 function dcn_sideload_logo( $store_id, $url ) {
 	require_once ABSPATH . 'wp-admin/includes/file.php';
-	$tmp = download_url( $url, 12 );
+	$tmp = dcn_download_url( $url, 12 );
 	if ( is_wp_error( $tmp ) ) {
 		return $tmp;
 	}

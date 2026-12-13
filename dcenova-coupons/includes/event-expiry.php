@@ -103,6 +103,19 @@ function dcn_event_expire_offer( $coupon_id ) {
 	if ( ! $ev ) {
 		return false;
 	}
+	// 2.15.7: a deal the site found by itself in a banner that still names the event (Trueseamoss "Early Black Friday
+	// Sale" seen on Dec 13) goes offline instead: in "recently expired" it read "Expired Dec 1 · Seen on store site
+	// Dec 13", and the sale that is really on is already shown from MÃ CLAUDE TÌM. Kept as a draft, never deleted.
+	if ( get_post_meta( $coupon_id, '_dcn_auto', true ) && ! get_post_meta( $coupon_id, '_dcn_claude', true ) ) {
+		if ( 'publish' !== get_post_status( $coupon_id ) ) {
+			return false;
+		}
+		wp_update_post( array( 'ID' => $coupon_id, 'post_status' => 'draft' ) );
+		update_post_meta( $coupon_id, '_dcn_event_off', dcn_today() );
+		update_post_meta( $coupon_id, '_dcn_featured', '' );
+		update_post_meta( $coupon_id, '_dcn_note', 'Taken offline on ' . dcn_today() . ': ' . $ev['name'] . ' ended on ' . $ev['end'] . ' (the store banner still names it).' );
+		return true;
+	}
 	$exp = (string) get_post_meta( $coupon_id, '_dcn_expiry', true );
 	if ( '' !== $exp && $exp <= $ev['end'] ) {
 		return false; // already expired

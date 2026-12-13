@@ -1,6 +1,6 @@
 {
-  "version": "2.15.6",
-  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.6.zip",
-  "sha256": "a84311495f50fc161cf49741ae482be7dabcd00b17762165f4f85338cbc6fdf1",
-  "notes": "2.15.6: the M\u00c3 CLAUDE T\u00ccM tab may keep a note row ('M\u1ee4C \u0110\u00cdCH TAB N\u00c0Y') above the column names. Includes 2.15.5. Tracking, SEO tags and sitemap unchanged."
+  "version": "2.15.7",
+  "package": "https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/releases/dcenova-coupons-2.15.7.zip",
+  "sha256": "83e2987a30f2f0565837d5b7591c3930025ee651312248d6a6a1f868a3066cbb",
+  "notes": "2.15.7: M\u00c3 CLAUDE T\u00ccM and LINK \u1ea2NH LOGO read every hour; logos downloaded like a browser; Claude's code with the same title as another offer says it is a public code; note rows above column names allowed on every tab; 'Shopping tips at {Store}' box from the M\u1eb8O MUA tab; offer lists for the Sheet tabs M\u00c3 WEB T\u00ccM and T\u1ea4T C\u1ea2 \u01afU \u0110\u00c3I. deals found in banners that name an event that is over are taken offline. Tracking, SEO tags and sitemap unchanged."
 }

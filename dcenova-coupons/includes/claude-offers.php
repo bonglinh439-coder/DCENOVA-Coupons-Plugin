@@ -72,20 +72,8 @@ function dcn_claude_offer_rows( $tab_url ) {
 	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	rewind( $fh );
 	// 2.15.6: the owner may keep a note row ("MỤC ĐÍCH TAB NÀY") above the column names: the header is the first
-	// of the top 5 rows that has a TÊN DỰ ÁN column.
-	$header     = false;
-	$header_row = 1;
-	for ( $i = 0; $i < 5; $i++ ) {
-		$try = fgetcsv( $fh, 0, ',', '"', '\\' );
-		if ( false === $try ) {
-			break;
-		}
-		if ( array_intersect( array_map( 'dcn_sheet_key', (array) $try ), array( 'ten du an', 'cua hang', 'store' ) ) ) {
-			$header     = $try;
-			$header_row = $i + 1;
-			break;
-		}
-	}
+	// of the top 5 rows that has a TÊN DỰ ÁN column. 2.15.7: shared helper (same rule for every tab).
+	list( $header, $header_row ) = dcn_csv_find_header( $fh, array( 'ten du an', 'cua hang', 'store' ) );
 	if ( ! $header ) {
 		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		return array();
@@ -134,6 +122,33 @@ function dcn_claude_offer_rows( $tab_url ) {
 	}
 	fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	return $rows;
+}
+
+/** 2.15.7: does another live offer of the store (not this one) already use this title? */
+function dcn_claude_title_taken( $store_id, $title, $exclude = 0 ) {
+	$others = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'post__not_in'   => $exclude ? array( $exclude ) : array(),
+			'meta_query'     => array( array( 'key' => '_dcn_store_id', 'value' => $store_id ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	foreach ( $others as $oid ) {
+		if ( get_post_meta( $oid, '_dcn_claude', true ) && ! get_post_meta( $oid, '_dcn_sheet', true ) ) {
+			continue; // two of Claude's own rows: the tab already tells them apart
+		}
+		$exp = (string) get_post_meta( $oid, '_dcn_expiry', true );
+		if ( '' !== $exp && $exp < dcn_today() ) {
+			continue;
+		}
+		if ( 0 === strcasecmp( trim( html_entity_decode( get_the_title( $oid ), ENT_QUOTES, 'UTF-8' ) ), trim( $title ) ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Is the row marked as gone? */
@@ -208,9 +223,19 @@ function dcn_claude_offers_sync() {
 		$name  = html_entity_decode( get_the_title( $store_id ), ENT_QUOTES, 'UTF-8' );
 		$desc  = '' !== $row['desc'] ? $row['desc'] : sprintf( 'Found on %s\'s official website. Apply it at checkout to confirm it works for your order.', $name );
 		$title = sanitize_text_field( $row['title'] );
+		// 2.15.7: same title as another live offer of this store (Lacemade: the owner's "15% Off Your Order" code and
+		// LACEMADE15 found on Lacemade's site): Claude's card says where its code comes from, so shoppers can tell them apart.
+		if ( ! $gone && dcn_claude_title_taken( $store_id, $title, $found ? (int) $found[0] : 0 ) ) {
+			$title .= ' ' . ( '' !== $code ? sprintf( '(Public Code From %s\'s Website)', $name ) : sprintf( '(On %s\'s Website)', $name ) );
+		}
+		// 2.15.7: the tab is read every hour - a row that did not change is not written again (no cache purge).
+		$hash = md5( wp_json_encode( array( $title, $desc, $type, $code, $source, $row['terms'], $row['region'], $row['expiry'], $row['checked'], $row['found'], $gone ) ) );
 		if ( $found ) {
 			$id     = (int) $found[0];
 			$status = get_post_status( $id );
+			if ( in_array( $status, array( 'publish', 'pending' ), true ) && get_post_meta( $id, '_dcn_claude_hash', true ) === $hash && ! get_post_meta( $id, '_dcn_sheet', true ) ) {
+				continue; // nothing changed since the last read
+			}
 			// 2.14.2: never touch an offer the owner deleted, or one that became the owner's own Sheet code.
 			if ( 'trash' === $status ) {
 				++$sum['skipped'];
@@ -230,6 +255,7 @@ function dcn_claude_offers_sync() {
 					update_post_meta( $id, '_dcn_claude_ended', 1 );
 					++$sum['off'];
 				}
+				update_post_meta( $id, '_dcn_claude_hash', $hash );
 				continue;
 			}
 			delete_post_meta( $id, '_dcn_claude_ended' );
@@ -278,6 +304,7 @@ function dcn_claude_offers_sync() {
 		update_post_meta( $id, '_dcn_expiry', dcn_parse_date( $row['expiry'] ) );
 		$checked = dcn_parse_date( '' !== $row['checked'] ? $row['checked'] : $row['found'] );
 		update_post_meta( $id, '_dcn_verified', $checked ? $checked : dcn_today() );
+		update_post_meta( $id, '_dcn_claude_hash', $hash );
 		if ( function_exists( 'dcn_event_expire_offer' ) ) {
 			dcn_event_expire_offer( $id ); // 2.15.5: an offer named after an event that is over stays expired
 		}
