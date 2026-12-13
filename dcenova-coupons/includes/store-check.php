@@ -699,6 +699,16 @@ function dcn_owner_report_csv() {
 	header( 'Content-Type: text/csv; charset=utf-8' );
 	header( 'X-Robots-Tag: noindex' );
 	$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	// 2.15.7: &dcn_list=web (deals the site found by itself, tab MÃ WEB TÌM) or &dcn_list=all (every live offer,
+	// tab TẤT CẢ ƯU ĐÃI). Same read-only key; affiliate links are never in the file.
+	$list = isset( $_GET['dcn_list'] ) ? sanitize_key( wp_unslash( $_GET['dcn_list'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( in_array( $list, array( 'web', 'all' ), true ) ) {
+		foreach ( dcn_offer_list_rows( $list ) as $r ) {
+			fputcsv( $out, array_map( fn( $v ) => html_entity_decode( (string) $v, ENT_QUOTES, 'UTF-8' ), $r ) );
+		}
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
+	}
 	fputcsv( $out, array( 'CHECKED', 'TYPE', 'STORE', 'WEBSITE', 'WHAT WE FOUND' ) );
 	$rows = dcn_owner_report_rows();
 	if ( ! $rows ) {
@@ -711,4 +721,52 @@ function dcn_owner_report_csv() {
 	}
 	fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	exit;
+}
+
+/**
+ * 2.15.7: live offers for the Sheet tabs MÃ WEB TÌM ($list = 'web') and TẤT CẢ ƯU ĐÃI ($list = 'all').
+ * First row = column names. NGUỒN: CHỦ WEB (Sheet code), CLAUDE TÌM (tab MÃ CLAUDE TÌM), WEB TÌM (found by the site).
+ */
+function dcn_offer_list_rows( $list ) {
+	$types = array( 'code' => 'mã', 'deal' => 'deal', 'free_shipping' => 'freeship', 'signup' => 'đăng ký', 'free_trial' => 'dùng thử', 'store_link' => 'link hãng' );
+	$rows  = array( array( 'NGUỒN', 'TÊN DỰ ÁN', 'LOẠI', 'MÃ', 'ƯU ĐÃI', 'KHU VỰC', 'HẾT HẠN', 'NGÀY KIỂM', 'LINK NGUỒN (WEB HÃNG)', 'TRANG TRÊN DCENOVA' ) );
+	$body  = array();
+	foreach ( dcn_get_coupons( array( 'limit' => 3000, 'with_adult' => true ) ) as $c ) {
+		if ( get_post_meta( $c->ID, '_dcn_sheet', true ) ) {
+			$src = 'CHỦ WEB';
+		} elseif ( get_post_meta( $c->ID, '_dcn_claude', true ) ) {
+			$src = 'CLAUDE TÌM';
+		} elseif ( get_post_meta( $c->ID, '_dcn_auto', true ) ) {
+			$src = 'WEB TÌM';
+		} else {
+			$src = 'THÊM TAY';
+		}
+		if ( 'web' === $list && 'WEB TÌM' !== $src ) {
+			continue;
+		}
+		$sid = (int) get_post_meta( $c->ID, '_dcn_store_id', true );
+		if ( ! $sid || 'publish' !== get_post_status( $sid ) ) {
+			continue;
+		}
+		$type   = dcn_coupon_type( $c->ID );
+		$body[] = array(
+			$src,
+			get_the_title( $sid ),
+			$types[ $type ] ?? $type,
+			'code' === $type ? (string) get_post_meta( $c->ID, '_dcn_code', true ) : '',
+			get_the_title( $c ),
+			(string) get_post_meta( $c->ID, '_dcn_region', true ),
+			(string) get_post_meta( $c->ID, '_dcn_expiry', true ),
+			(string) ( get_post_meta( $c->ID, '_dcn_verified', true ) ?: get_post_meta( $c->ID, '_dcn_auto_seen', true ) ),
+			(string) ( get_post_meta( $c->ID, '_dcn_source', true ) ?: get_post_meta( $c->ID, '_dcn_source_url', true ) ),
+			get_permalink( $sid ),
+		);
+	}
+	usort(
+		$body,
+		function ( $a, $b ) {
+			return strcasecmp( $a[1], $b[1] ) ?: strcmp( $a[0], $b[0] );
+		}
+	);
+	return array_merge( $rows, $body );
 }

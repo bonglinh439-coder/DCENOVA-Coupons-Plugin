@@ -43,7 +43,7 @@ function dcn_sideload_image( $url, $store_id, $title ) {
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 	require_once ABSPATH . 'wp-admin/includes/media.php';
 	require_once ABSPATH . 'wp-admin/includes/image.php';
-	$tmp = download_url( $url, 15 );
+	$tmp = dcn_download_url( $url, 15 );
 	if ( is_wp_error( $tmp ) ) {
 		return 0;
 	}

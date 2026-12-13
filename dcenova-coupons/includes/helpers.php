@@ -795,3 +795,51 @@ function dcn_purge_page_cache_if_changed() {
 	do_action( 'litespeed_purge_all' ); // LiteSpeed Cache (does nothing when the plugin is not installed).
 	update_option( 'dcn_last_cache_purge', current_time( 'mysql' ), false );
 }
+
+/**
+ * 2.15.7: every Sheet tab the site reads may keep one or more note rows ("📌 MỤC ĐÍCH TAB NÀY") above the column
+ * names. Reads up to 5 rows from an open CSV handle and returns the first one that has one of $names as a column
+ * (names compared without accents). The handle is left just after that row.
+ *
+ * @return array{0: array|false, 1: int} The header cells (false when none found) and its Sheet row number.
+ */
+function dcn_csv_find_header( $fh, $names ) {
+	for ( $i = 0; $i < 5; $i++ ) {
+		$try = fgetcsv( $fh, 0, ',', '"', '\\' );
+		if ( false === $try ) {
+			break;
+		}
+		if ( array_intersect( array_map( 'dcn_sheet_key', (array) $try ), (array) $names ) ) {
+			return array( $try, $i + 1 );
+		}
+	}
+	return array( false, 0 );
+}
+
+/**
+ * 2.15.7: download a picture like a browser does. download_url() says "WordPress/x.y" and some store CDNs answer
+ * "403 Forbidden" to that (cdnimg.vivaia.com). Same result as download_url(): a temporary file path, or WP_Error.
+ */
+function dcn_download_url( $url, $timeout = 15 ) {
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	$host   = (string) wp_parse_url( (string) $url, PHP_URL_HOST );
+	$filter = function ( $args, $req_url ) use ( $url, $host ) {
+		if ( $req_url !== $url && (string) wp_parse_url( $req_url, PHP_URL_HOST ) !== $host ) {
+			return $args; // a redirect to another host keeps the browser headers too, other requests are left alone
+		}
+		$args['user-agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+		$args['headers']    = array_merge(
+			(array) ( $args['headers'] ?? array() ),
+			array(
+				'Accept'          => 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+				'Accept-Language' => 'en-US,en;q=0.9',
+				'Referer'         => $host ? 'https://' . preg_replace( '/^(cdn|cdnimg|img|images|static|assets)\./', '', $host ) . '/' : '',
+			)
+		);
+		return $args;
+	};
+	add_filter( 'http_request_args', $filter, 10, 2 );
+	$tmp = download_url( $url, $timeout );
+	remove_filter( 'http_request_args', $filter, 10 );
+	return $tmp;
+}

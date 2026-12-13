@@ -117,9 +117,11 @@ function dcn_sheet_rows( $csv_url ) {
 	$fh = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	fwrite( $fh, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	rewind( $fh );
-	$header = fgetcsv( $fh, 0, ',', '"', '\\' );
+	// 2.15.7: note rows above the column names are skipped (the header is the row with the brand-name column).
+	list( $header, $header_row ) = dcn_csv_find_header( $fh, array( 'store name', 'ten du an', 'ten thuong hieu', 'thuong hieu', 'brand', 'store' ) );
 	if ( ! $header ) {
-		return new WP_Error( 'sheet', 'The sheet is empty.' );
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		return new WP_Error( 'sheet', 'Could not find the brand-name column (e.g. "TÊN DỰ ÁN" or "store_name") in the top 5 rows.' );
 	}
 	$keys = array_map( 'dcn_sheet_key', $header );
 	$map  = array(
@@ -150,7 +152,7 @@ function dcn_sheet_rows( $csv_url ) {
 		return new WP_Error( 'sheet', 'Could not find the brand-name column (e.g. "TÊN DỰ ÁN" or "store_name").' );
 	}
 	$rows = array();
-	$line = 1;
+	$line = $header_row; // 2.15.7: real Sheet row numbers
 	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
 		++$line;
 		$get  = function ( $f ) use ( $col, $cells ) {
@@ -945,7 +947,11 @@ function dcn_sheet_logo_queue( $store_id, $url ) {
 	if ( ! preg_match( '#^https://#i', $url ) ) {
 		return;
 	}
-	if ( get_post_meta( $store_id, '_dcn_sheet_logo_url', true ) === $url || get_post_meta( $store_id, '_dcn_sheet_logo_failed', true ) === $url ) {
+	if ( get_post_meta( $store_id, '_dcn_sheet_logo_url', true ) === $url ) {
+		return;
+	}
+	// 2.15.7: a link that failed is tried again after 7 days (the store's site may have been down or blocking).
+	if ( get_post_meta( $store_id, '_dcn_sheet_logo_failed', true ) === $url && (string) get_post_meta( $store_id, '_dcn_sheet_logo_failed_on', true ) > dcn_add_days( dcn_today(), -7 ) ) {
 		return;
 	}
 	update_post_meta( $store_id, '_dcn_sheet_logo_pending', $url );
@@ -1005,7 +1011,7 @@ function dcn_sheet_logo_process( $max = 5 ) {
 
 /** Save one image from the Sheet: logo, or (big photo) the store photo. True or WP_Error. */
 function dcn_sheet_logo_save( $store_id, $url ) {
-	$tmp = download_url( $url, 15 );
+	$tmp = dcn_download_url( $url, 15 );
 	if ( is_wp_error( $tmp ) ) {
 		return $tmp;
 	}
@@ -1109,4 +1115,49 @@ function dcn_remove_store( $store_id, $target ) {
 		wp_trash_post( $cid );
 	}
 	wp_trash_post( $store_id );
+}
+
+/* ---------- 2.15.7: every hour, the LINK ẢNH LOGO column (the rest of the Sheet stays twice a day) ---------- */
+
+add_action( 'dcn_hourly_batch', 'dcn_sheet_logo_hourly', 9 );
+/**
+ * Reads the main tab and queues only logo links that are new or changed, then downloads a few. Nothing else of the
+ * Sheet is imported here, so a store, a code or a page never changes outside the twice-a-day sync.
+ */
+function dcn_sheet_logo_hourly() {
+	$url = (string) get_option( 'dcn_sheet_url', '' );
+	$csv = $url ? dcn_sheet_csv_url( $url ) : '';
+	if ( ! $csv || ! dcn_lock( 'sheet_logo_hourly', 600 ) ) {
+		return;
+	}
+	// 2.15.7, once: links that failed with the old downloader (blocked as a robot) are tried again now.
+	if ( ! get_option( 'dcn_2157_logo_retry' ) ) {
+		foreach ( get_posts( array( 'post_type' => 'dcn_store', 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 500, 'fields' => 'ids', 'meta_key' => '_dcn_sheet_logo_failed', 'meta_compare' => 'EXISTS' ) ) as $id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+			update_post_meta( $id, '_dcn_sheet_logo_failed_on', '2000-01-01' );
+		}
+		update_option( 'dcn_2157_logo_retry', 1, false );
+	}
+	$rows = dcn_sheet_rows( $csv );
+	if ( ! is_wp_error( $rows ) ) {
+		foreach ( $rows as $row ) {
+			$link = ( isset( $row['logo_url'] ) && preg_match( '#^https://\S+$#i', trim( $row['logo_url'] ) ) ) ? dcn_clean_url( $row['logo_url'] ) : '';
+			if ( ! $link ) {
+				continue;
+			}
+			$store_id = dcn_find_post_by_title( 'dcn_store', sanitize_text_field( $row['store_name'] ) );
+			if ( $store_id ) {
+				dcn_sheet_logo_queue( (int) $store_id, $link );
+			}
+		}
+		dcn_sheet_logo_process( 5 );
+	}
+	dcn_unlock( 'sheet_logo_hourly' );
+}
+
+/* 2.15.7: MÃ CLAUDE TÌM every hour (was twice a day): a row marked "hết" leaves the store page within the hour. */
+add_action( 'dcn_hourly_batch', 'dcn_claude_offers_hourly', 8 );
+function dcn_claude_offers_hourly() {
+	if ( function_exists( 'dcn_claude_offers_sync' ) ) {
+		dcn_claude_offers_sync();
+	}
 }
