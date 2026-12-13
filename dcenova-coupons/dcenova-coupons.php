@@ -48,6 +48,7 @@ require_once DCN_DIR . 'includes/auto-deals.php';
 require_once DCN_DIR . 'includes/links.php';
 require_once DCN_DIR . 'includes/articles.php';
 require_once DCN_DIR . 'includes/claude-offers.php'; // 2.14.1
+require_once DCN_DIR . 'includes/tips.php'; // 2.15.7
 require_once DCN_DIR . 'includes/cover-image.php'; // 2.14.1
 require_once DCN_DIR . 'includes/background.php';
 require_once DCN_DIR . 'includes/redirects.php';

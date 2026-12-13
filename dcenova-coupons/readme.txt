@@ -35,6 +35,7 @@ On activation the blog category base is moved to /blog-category/ so store catego
 * Logos and store pictures are downloaded like a browser (browser User-Agent, Accept and Referer), for store CDNs that refuse robots (Vivaia). Links that failed before are tried again once, then again after 7 days.
 * A code found by Claude with the same title as another live offer of the store (Lacemade "15% Off Your Order") now reads "(Public Code From Lacemade's Website)", so the two cards can be told apart.
 * Every tab the site reads (main tab, BÀI VIẾT, MÃ CLAUDE TÌM) may keep note rows above the column names; real Sheet row numbers are kept in reports.
+* New "Shopping tips at {Store}" box on the store page, from the Sheet tab MẸO MUA (shipping, returns, whether codes combine, other tips, with the date Claude checked them). No box for a store without tips; nothing links out.
 * Report link: &dcn_list=web and &dcn_list=all give the live offers (with a NGUỒN column) for the Sheet tabs MÃ WEB TÌM and TẤT CẢ ƯU ĐÃI. No affiliate links in it. Tracking unchanged.
 
 = 2.15.4 =
