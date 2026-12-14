@@ -274,7 +274,7 @@ function dcn_owner_tests_sync() {
 	}
 	return $sum;
 }
-add_action( 'dcn_sheet_sync_event', 'dcn_owner_tests_sync', 26 );
+add_action( 'dcn_sheet_sync_event', 'dcn_owner_tests_sync', 26 ); // twice a day; 2.16.2: also every hour and on "Save & sync now" (sheet-sync.php)
 
 /* ---------- 2.16.1: how the shopper gets the discount (column 🧪 CÁCH NHẬN) ---------- */
 

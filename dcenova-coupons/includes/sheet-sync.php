@@ -574,6 +574,9 @@ function dcn_sheet_save() {
 		if ( function_exists( 'dcn_claude_offers_sync' ) ) {
 			dcn_claude_offers_sync();
 		}
+		if ( function_exists( 'dcn_owner_tests_sync' ) ) {
+			dcn_owner_tests_sync(); // 2.16.2: tab KIỂM ĐỊNH MÃ RIÊNG on "Save & sync now" too
+		}
 		// Pictures: the page carries on by itself (logos first, then banners & products).
 		$ids = (array) ( $sum['new_ids'] ?? array() );
 		$all = array_values( array_filter( (array) get_option( 'dcn_sheet_store_ids', array() ), function ( $id ) {
@@ -1217,5 +1220,8 @@ add_action( 'dcn_hourly_batch', 'dcn_claude_offers_hourly', 8 );
 function dcn_claude_offers_hourly() {
 	if ( function_exists( 'dcn_claude_offers_sync' ) ) {
 		dcn_claude_offers_sync();
+	}
+	if ( function_exists( 'dcn_owner_tests_sync' ) ) {
+		dcn_owner_tests_sync(); // 2.16.2: the owner's cart tests every hour as well (badge and button follow within the hour)
 	}
 }
