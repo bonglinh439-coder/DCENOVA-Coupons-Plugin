@@ -2,6 +2,8 @@
 /**
  * 2.13: category page in the same style as Coupons / Deals / Stores:
  * dark hero (breadcrumb, intro, real numbers, store logos), best offers first, the category's stores, a short FAQ.
+ * 2.17.0: a shopping guide for the category - jump links, cart-tested offers first, buying tips of its stores
+ * (tab MẸO MUA), guides that feature its stores, then stores and FAQ.
  * A category with no store yet is kept out of Google (noindex) and points to the other categories.
  */
 
@@ -28,9 +30,17 @@ function dcn_sc_category_page() {
 	if ( ! $stores ) {
 		return $html . '<div class="dcn"><p class="dcn-empty">We are adding ' . esc_html( $term->name ) . ' stores soon. Meanwhile, see the other categories:</p></div>' . dcn_sc_categories();
 	}
-	if ( $offers ) {
-		$html .= '<div class="dcn"><h2 class="dcn-section-title">Best ' . esc_html( $term->name ) . ' offers today</h2></div>' . dcn_coupon_list_html( $offers );
-	}
+	// 2.17.0: shopping guide for the category - cart-tested offers, the other offers, buying tips, guides, stores, FAQ.
+	$tested = dcn_category_tested_offers( $offers );
+	$tested_ids = wp_list_pluck( $tested, 'ID' );
+	$others = array_values(
+		array_filter(
+			$offers,
+			function ( $o ) use ( $tested_ids ) {
+				return ! in_array( $o->ID, $tested_ids, true );
+			}
+		)
+	);
 	// Stores: with offers first, the others after them (no label).
 	usort(
 		$stores,
@@ -38,12 +48,110 @@ function dcn_sc_category_page() {
 			return ( dcn_store_offer_count( $b->ID ) > 0 ) <=> ( dcn_store_offer_count( $a->ID ) > 0 ) ?: strcasecmp( $a->post_title, $b->post_title );
 		}
 	);
-	$html .= '<div class="dcn"><h2 class="dcn-section-title">' . esc_html( sprintf( 'All %s stores (%d)', $term->name, count( $stores ) ) ) . '</h2><div class="dcn-store-grid" data-dcn-geo-sort>';
+	$tips   = dcn_category_tips_html( $term, $stores );
+	$guides = function_exists( 'dcn_guides_for_stores' ) ? dcn_guides_for_stores( wp_list_pluck( $stores, 'ID' ), 6 ) : array();
+
+	$jump = array();
+	if ( $tested ) {
+		$jump['dcn-tested'] = array( 'Cart-tested', count( $tested ) );
+	}
+	if ( $others ) {
+		$jump['dcn-offers'] = array( $tested ? 'More offers' : 'Offers', count( $others ) );
+	}
+	if ( $tips ) {
+		$jump['dcn-tips'] = array( 'Buying tips', 0 );
+	}
+	if ( $guides ) {
+		$jump['dcn-guides'] = array( 'Guides', count( $guides ) );
+	}
+	$jump['dcn-stores'] = array( 'Stores', count( $stores ) );
+	if ( count( $jump ) > 2 ) {
+		$html .= '<nav class="dcn dcn-related dcn-cat-jump" aria-label="On this page"><div class="dcn-related__chips">';
+		foreach ( $jump as $anchor => $j ) {
+			$html .= '<a class="dcn-related__chip" href="#' . esc_attr( $anchor ) . '">' . esc_html( $j[0] ) . ( $j[1] ? ' <small>' . (int) $j[1] . '</small>' : '' ) . '</a>';
+		}
+		$html .= '</div></nav>';
+	}
+
+	if ( $tested ) {
+		$html .= '<div class="dcn" id="dcn-tested"><h2 class="dcn-section-title">' . esc_html( sprintf( '%s offers we tested in a real cart', $term->name ) ) . '</h2>'
+			. '<p class="dcn-muted">' . esc_html( sprintf( 'Our team added items to the cart and applied these offers in the last %d days. Each card shows the test date and, when we have it, the cart we tried.', dcn_test_days() ) ) . '</p></div>'
+			. dcn_coupon_list_html( $tested );
+	}
+	if ( $others ) {
+		$html .= '<div class="dcn" id="dcn-offers"><h2 class="dcn-section-title">' . esc_html( $tested ? sprintf( 'More %s offers today', $term->name ) : sprintf( 'Best %s offers today', $term->name ) ) . '</h2></div>' . dcn_coupon_list_html( $others );
+	}
+	$html .= $tips;
+	if ( $guides && function_exists( 'dcn_guide_cards_html' ) ) {
+		$html .= '<div class="dcn dcn-guides dcn-guides--more" id="dcn-guides"><h2 class="dcn-section-title">' . esc_html( sprintf( '%s shopping guides', $term->name ) ) . '</h2>' . dcn_guide_cards_html( $guides ) . '</div>';
+	}
+	$html .= '<div class="dcn" id="dcn-stores"><h2 class="dcn-section-title">' . esc_html( sprintf( 'All %s stores (%d)', $term->name, count( $stores ) ) ) . '</h2><div class="dcn-store-grid" data-dcn-geo-sort>';
 	foreach ( $stores as $store ) {
 		$html .= dcn_store_tile_html( $store );
 	}
 	$html .= '</div></div>';
-	return $html . dcn_category_faq_html( $term, $stores, $offers );
+	return $html . dcn_category_faq_html( $term, $stores, $offers, $tested );
+}
+
+/** 2.17.0: offers applied in a real cart in the last 7 days (biggest saving first, as in $offers). */
+function dcn_category_tested_offers( $offers ) {
+	if ( ! function_exists( 'dcn_cart_tested' ) ) {
+		return array();
+	}
+	return array_values(
+		array_filter(
+			$offers,
+			function ( $o ) {
+				return dcn_cart_tested( $o->ID );
+			}
+		)
+	);
+}
+
+/**
+ * 2.17.0: "Buying tips for {Category}" - the MẸO MUA tips of the category's stores side by side
+ * (stores with most offers first, at most 8). Nothing links out; each store name goes to its store page.
+ */
+function dcn_category_tips_html( $term, $stores ) {
+	if ( ! function_exists( 'dcn_store_tips_fresh' ) ) {
+		return '';
+	}
+	$rows = array();
+	foreach ( $stores as $store ) {
+		$tips = dcn_store_tips_fresh( $store->ID );
+		if ( $tips ) {
+			$rows[] = array( $store, $tips );
+		}
+	}
+	if ( ! $rows ) {
+		return '';
+	}
+	usort(
+		$rows,
+		function ( $a, $b ) {
+			return dcn_store_offer_count( $b[0]->ID ) <=> dcn_store_offer_count( $a[0]->ID ) ?: strcasecmp( $a[0]->post_title, $b[0]->post_title );
+		}
+	);
+	$rows   = array_slice( $rows, 0, 8 );
+	$labels = dcn_tip_labels();
+	$html   = '<style>.dcn .dcn-cat-tips{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin:12px 0 0}.dcn .dcn-cat-tips__item{border:1px solid var(--dcn-border);border-radius:12px;padding:14px 16px;background:var(--dcn-card,#fff)}.dcn .dcn-cat-tips__item h3{margin:0 0 6px;font-size:1.05em}.dcn .dcn-cat-tips__item h3 a{color:inherit;text-decoration:none}.dcn .dcn-cat-tips__item ul{margin:0;padding-left:18px}.dcn .dcn-cat-tips__item li{margin:4px 0}</style>';
+	$html  .= '<div class="dcn" id="dcn-tips"><section class="dcn-howto dcn-tips"><h2 class="dcn-section-title">' . esc_html( sprintf( 'Buying tips for %s', $term->name ) ) . '</h2>';
+	$html  .= '<p class="dcn-muted">Shipping, returns and whether codes can be combined, from each store\'s official website. Policies can change: check them at checkout.</p><div class="dcn-cat-tips">';
+	foreach ( $rows as $row ) {
+		list( $store, $tips ) = $row;
+		$html .= '<div class="dcn-cat-tips__item"><h3><a href="' . esc_url( get_permalink( $store ) ) . '">' . esc_html( get_the_title( $store ) ) . '</a></h3><ul>';
+		foreach ( $labels as $k => $label ) {
+			if ( ! empty( $tips[ $k ] ) ) {
+				$html .= '<li><strong>' . esc_html( $label ) . ':</strong> ' . esc_html( $tips[ $k ] ) . '</li>';
+			}
+		}
+		$html .= '</ul>';
+		if ( ! empty( $tips['checked'] ) ) {
+			$html .= '<p class="dcn-muted">' . esc_html( 'Checked ' . date_i18n( 'M j, Y', strtotime( $tips['checked'] ) ) ) . '</p>';
+		}
+		$html .= '</div>';
+	}
+	return $html . '</div></section></div>';
 }
 
 /** Published stores of a category. */
@@ -133,7 +241,7 @@ function dcn_category_hero_html( $term, $stores, $offers ) {
 }
 
 /** Three questions with real answers from the live numbers (nothing written by hand that can go stale). */
-function dcn_category_faq_html( $term, $stores, $offers ) {
+function dcn_category_faq_html( $term, $stores, $offers, $tested = array() ) {
 	$name  = $term->name;
 	$month = wp_date( 'F Y' );
 	$items = array();
@@ -148,6 +256,16 @@ function dcn_category_faq_html( $term, $stores, $offers ) {
 		$items[] = array(
 			sprintf( 'What is the best %s offer right now?', $name ),
 			sprintf( '%1$s: %2$s. Offers are listed with the biggest saving first.', get_the_title( $sid ), html_entity_decode( get_the_title( $top ), ENT_QUOTES, 'UTF-8' ) ),
+		);
+	}
+	if ( $tested ) {
+		$names = array();
+		foreach ( array_slice( $tested, 0, 3 ) as $t ) {
+			$names[] = get_the_title( (int) get_post_meta( $t->ID, '_dcn_store_id', true ) ) . ': ' . html_entity_decode( get_the_title( $t ), ENT_QUOTES, 'UTF-8' );
+		}
+		$items[] = array(
+			sprintf( 'Which %s codes have been tested?', $name ),
+			sprintf( '%1$d %2$s applied in a real cart by our team in the last %3$d days, for example %4$s. Each one shows its test date.', count( $tested ), _n( 'offer was', 'offers were', count( $tested ), 'dcenova-coupons' ), dcn_test_days(), implode( '; ', $names ) ),
 		);
 	}
 	$items[] = array(

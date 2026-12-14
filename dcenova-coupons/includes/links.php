@@ -16,8 +16,14 @@ function dcn_guide_store_ids( $post ) {
 		return array();
 	}
 	preg_match_all( '/\[dcenova_(?:product|coupons|store_card)[^\]]*\bstore=["\']([^"\']+)["\']/', (string) $post->post_content, $m );
+	$refs = $m[1];
+	// 2.17.0: also the stores named in the BÀI VIẾT tab's store column (guides written from the Sheet).
+	$listed = (string) get_post_meta( $post->ID, '_dcn_article_stores', true );
+	if ( '' !== trim( $listed ) ) {
+		$refs = array_merge( $refs, array_filter( array_map( 'trim', preg_split( '/[,;|\n]+/', $listed ) ) ) );
+	}
 	$ids = array();
-	foreach ( array_unique( $m[1] ) as $ref ) {
+	foreach ( array_unique( $refs ) as $ref ) {
 		$sid = function_exists( 'dcn_store_id_from' ) ? dcn_store_id_from( $ref ) : 0;
 		if ( $sid && 'publish' === get_post_status( $sid ) ) {
 			$ids[] = (int) $sid;
@@ -55,6 +61,29 @@ function dcn_store_guides( $store_id, $limit = 3 ) {
 	);
 	$ids = isset( $map[ $store_id ] ) ? array_slice( (array) $map[ $store_id ], 0, $limit ) : array();
 	return array_filter( array_map( 'get_post', $ids ) );
+}
+
+/** 2.17.0: guides that feature any of these stores, newest first, each once. */
+function dcn_guides_for_stores( $store_ids, $limit = 6 ) {
+	$posts = array();
+	foreach ( (array) $store_ids as $sid ) {
+		foreach ( dcn_store_guides( (int) $sid, 50 ) as $g ) {
+			$posts[ $g->ID ] = $g;
+		}
+	}
+	$posts = array_filter(
+		$posts,
+		function ( $p ) {
+			return 'publish' === $p->post_status;
+		}
+	);
+	usort(
+		$posts,
+		function ( $a, $b ) {
+			return strcmp( $b->post_date, $a->post_date ) ?: $b->ID <=> $a->ID;
+		}
+	);
+	return array_slice( $posts, 0, max( 1, (int) $limit ) );
 }
 
 /* Store page: "Guides with {Store}" and the event the store has offers for. */

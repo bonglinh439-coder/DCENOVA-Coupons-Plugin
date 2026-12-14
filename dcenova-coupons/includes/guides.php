@@ -337,12 +337,17 @@ function dcn_sc_more_guides() {
 	if ( ! $posts ) {
 		return '';
 	}
-	$html = '<div class="dcn dcn-guides dcn-guides--more"><h2 class="wp-block-heading dcn-guides__title">More shopping guides</h2><div class="dcn-guide-grid">';
+	return '<div class="dcn dcn-guides dcn-guides--more"><h2 class="wp-block-heading dcn-guides__title">More shopping guides</h2>' . dcn_guide_cards_html( $posts ) . '</div>';
+}
+
+/** 2.17.0: small guide cards (picture, title, date), shared by "More shopping guides" and the category page. */
+function dcn_guide_cards_html( $posts ) {
+	$html = '<div class="dcn-guide-grid">';
 	foreach ( $posts as $post ) {
 		$thumb = dcn_guide_thumb( $post );
 		$html .= '<a class="dcn-guide" href="' . esc_url( get_permalink( $post ) ) . '"><span class="dcn-guide__img">' . ( $thumb ? $thumb : '<span class="dcn-guide__ph" aria-hidden="true">' . dcn_category_icon( 'guides' ) . '</span>' ) . '</span><span class="dcn-guide__body"><span class="dcn-guide__title">' . esc_html( get_the_title( $post ) ) . '</span><span class="dcn-guide__date">' . esc_html( get_the_date( 'M j, Y', $post ) ) . '</span></span></a>';
 	}
-	return $html . '</div></div>';
+	return $html . '</div>';
 }
 
 /* Guides have no comment box: comments on guides are closed. */

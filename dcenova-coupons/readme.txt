@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.16.5
+Stable tag: 2.17.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,11 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.17.0 =
+* New: each category page (/category/<name>/) is now a small shopping guide. Jump links at the top, then the offers our team applied in a real cart in the last 7 days (with the cart example), the other offers, "Buying tips for <category>" (shipping, returns, combining codes of each store, from the MẸO MUA tab), the guides that feature the category's stores, all stores and the FAQ (new question: which codes have been tested). A category without tests, tips or guides looks as before.
+* Guides written from the Sheet (BÀI VIẾT tab, store column) now count as "Guides with <store>" on store pages too, not only guides with product boxes.
+* The LiteSpeed page cache is also emptied when a cart example or a store's buying tips change.
 
 = 2.16.5 =
 * Fix: after a plugin update, or when a sync changes a code, link or cart test, the LiteSpeed page cache is now emptied in the same request (before the page headers go out). Before, the purge was asked at the very end of the request, when LiteSpeed had already sent its headers, so visitors could keep seeing the old page until the cache was purged by hand.

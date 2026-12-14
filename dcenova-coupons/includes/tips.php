@@ -137,22 +137,37 @@ function dcn_tips_first_sync() {
 	}
 }
 
-/** The box. Old tips (over 120 days since the check) are not shown. */
-function dcn_store_tips_html( $store_id, $name ) {
+/** A store's tips while still fresh (checked in the last 120 days), else array(). 2.17.0: shared with the category page. */
+function dcn_store_tips_fresh( $store_id ) {
 	$tips = get_post_meta( $store_id, '_dcn_tips', true );
 	if ( ! is_array( $tips ) || ! array_diff_key( $tips, array( 'checked' => 1 ) ) ) {
-		return '';
+		return array();
 	}
 	$checked = (string) ( $tips['checked'] ?? '' );
 	if ( '' !== $checked && $checked < dcn_add_days( dcn_today(), -120 ) ) {
-		return '';
+		return array();
 	}
-	$labels = array(
+	return $tips;
+}
+
+/** Tip labels shown to shoppers. */
+function dcn_tip_labels() {
+	return array(
 		'shipping' => 'Shipping',
 		'returns'  => 'Returns',
 		'stacking' => 'Can you combine codes?',
 		'other'    => 'Good to know',
 	);
+}
+
+/** The box. Old tips (over 120 days since the check) are not shown. */
+function dcn_store_tips_html( $store_id, $name ) {
+	$tips = dcn_store_tips_fresh( $store_id );
+	if ( ! $tips ) {
+		return '';
+	}
+	$checked = (string) ( $tips['checked'] ?? '' );
+	$labels = dcn_tip_labels();
 	$html = '<section class="dcn-howto dcn-tips"><h2 class="dcn-section-title">' . esc_html( sprintf( 'Shopping tips at %s', $name ) ) . '</h2><ul>';
 	foreach ( $labels as $k => $label ) {
 		if ( ! empty( $tips[ $k ] ) ) {
