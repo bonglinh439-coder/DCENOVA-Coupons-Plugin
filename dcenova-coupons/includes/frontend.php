@@ -730,7 +730,7 @@ function dcn_all_store_savings() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT p.post_title AS title, s.meta_value AS store_id, t.meta_value AS type, c.meta_value AS code, r.meta_value AS test
+			"SELECT p.post_title AS title, s.meta_value AS store_id, t.meta_value AS type, c.meta_value AS code, r.meta_value AS test, d.meta_value AS test_date
 			FROM {$wpdb->posts} p
 			INNER JOIN {$wpdb->postmeta} s ON s.post_id = p.ID AND s.meta_key = '_dcn_store_id'
 			INNER JOIN {$wpdb->posts} st ON st.ID = s.meta_value AND st.post_type = 'dcn_store' AND st.post_status = 'publish'
@@ -738,6 +738,7 @@ function dcn_all_store_savings() {
 			LEFT JOIN {$wpdb->postmeta} t ON t.post_id = p.ID AND t.meta_key = '_dcn_type'
 			LEFT JOIN {$wpdb->postmeta} c ON c.post_id = p.ID AND c.meta_key = '_dcn_code'
 			LEFT JOIN {$wpdb->postmeta} r ON r.post_id = p.ID AND r.meta_key = '_dcn_test_result'
+			LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = '_dcn_test_date'
 			WHERE p.post_type = 'dcn_coupon' AND p.post_status = 'publish'
 			AND ( e.meta_value IS NULL OR e.meta_value = '' OR e.meta_value >= %s )",
 			dcn_today()
@@ -762,6 +763,9 @@ function dcn_all_store_savings() {
 		$value = dcn_value_from_title( html_entity_decode( $row->title, ENT_QUOTES, 'UTF-8' ), dcn_normalise_type( (string) $row->type, (string) $row->code ) );
 		if ( 'OFF' === $value[1] && preg_match( '/^(\d+)%$/', $value[0], $m ) ) {
 			$map[ $id ]['pct'] = max( $map[ $id ]['pct'], (int) $m[1] );
+		} elseif ( 'OFF' === $value[1] && preg_match( '/^UP TO (\d+)%$/', $value[0], $m ) && dcn_upto_counts( (string) $row->test, (string) $row->test_date ) ) {
+			// 2.16.4: an "Up to X%" sale counts for the store's best saving only after a clean cart test (✅) in the last 7 days.
+			$map[ $id ]['pct'] = max( $map[ $id ]['pct'], (int) $m[1] );
 		} elseif ( 'OFF' === $value[1] && preg_match( '/^([$£€])(\d+)$/u', $value[0], $m ) && (int) $m[2] > $map[ $id ]['money'][1] ) {
 			$map[ $id ]['money'] = array( $m[1], (int) $m[2] );
 		} elseif ( 'FREE' === $value[0] && 'SHIPPING' === $value[1] ) {
@@ -769,6 +773,18 @@ function dcn_all_store_savings() {
 		}
 	}
 	return $map;
+}
+
+/**
+ * 2.16.4: may an "Up to X%" sale give the store's best saving ("Up to X% off" in the title and tiles)?
+ * Only when its last cart test is a plain ✅ (not ⚠ conditional or ➖ no better) and is at most 7 days old,
+ * so an untested or narrow "up to" sale never becomes the headline figure.
+ */
+function dcn_upto_counts( $test, $test_date ) {
+	if ( ! function_exists( 'dcn_test_days' ) || ! function_exists( 'dcn_within_days' ) || 'ok' !== $test ) {
+		return false;
+	}
+	return dcn_within_days( $test_date, dcn_test_days() );
 }
 
 /** Load logos (and their sizes) of many stores in one go. */

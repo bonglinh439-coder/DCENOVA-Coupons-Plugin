@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.16.3
+Stable tag: 2.16.4
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.16.4 =
+* A store's best saving ("Up to X% off" in the page title, store tiles and lists) now also counts an "Up to X%" sale, but only when that sale passed a cart test (✅) in the last 7 days. Untested, conditional (⚠) or no-better (➖) "up to" sales still never become the headline figure.
 
 = 2.16.3 =
 * Stores > Google Sheet Sync shows when the tab KIỂM ĐỊNH MÃ RIÊNG was last read: rows, codes matched, updated, and why a tested code was not matched (also sent to the CẢNH BÁO tab).
