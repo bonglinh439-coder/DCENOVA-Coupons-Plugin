@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.15.8
+Stable tag: 2.15.9
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.15.9 =
+* Fix: an article first saved as a draft and later switched to ĐĂNG = auto in the BÀI VIẾT tab (after Claude reviewed it) is now published at the next sync, dated that day. Before, only its text was updated and it stayed a draft forever.
 
 = 2.15.8 =
 * Sheet column "Giảm Giá Khác": a saving the brand gives through the partner link (no code) is shown as a deal "15% Off Through Our Link", no code to type. With a code in the same row it is a second offer.

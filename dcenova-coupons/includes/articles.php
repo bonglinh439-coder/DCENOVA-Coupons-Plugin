@@ -6,6 +6,7 @@
  * - ĐĂNG = auto and the article has a "How we picked" part -> published by itself; otherwise saved as a Draft.
  * - Drafts are listed in the Google Sheet report with a one-click "publish" link (owner logged in).
  * - A changed row updates the same article (matched by SLUG). Rows are never deleted from the site.
+ * - 2.15.9: a draft whose row becomes ĐĂNG = auto (with "How we picked") is published at the next sync.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -128,19 +129,36 @@ function dcn_articles_sync() {
 		$ok_auto = $auto && false !== stripos( wp_strip_all_tags( $content ), 'how we picked' );
 		if ( $found ) {
 			$post = $found[0];
-			if ( get_post_meta( $post->ID, '_dcn_article_hash', true ) === $hash ) {
+			// 2.15.9: a draft whose row was later switched to ĐĂNG = auto (Claude reviewed it) is published now.
+			// Before, an existing post only had its text updated, so every reviewed draft stayed a draft.
+			// Only draft / pending are promoted: a post the owner made private or scheduled is left alone,
+			// and switching a row back to draft never takes a live article offline.
+			$promote = $ok_auto && in_array( $post->post_status, array( 'draft', 'pending' ), true );
+			$same    = get_post_meta( $post->ID, '_dcn_article_hash', true ) === $hash;
+			if ( $same && ! $promote ) {
 				continue;
 			}
-			wp_update_post(
-				array(
-					'ID'           => $post->ID,
-					'post_title'   => $row['title'],
-					'post_excerpt' => $row['excerpt'],
-					'post_content' => $content,
-				)
-			);
+			$update = array( 'ID' => $post->ID );
+			if ( ! $same ) {
+				$update['post_title']   = $row['title'];
+				$update['post_excerpt'] = $row['excerpt'];
+				$update['post_content'] = $content;
+			}
+			if ( $promote ) {
+				$update['post_status'] = 'publish';
+				// Date of publishing = today (not the day the draft was first saved).
+				$update['post_date']     = current_time( 'mysql' );
+				$update['post_date_gmt'] = current_time( 'mysql', true );
+				$update['edit_date']     = true;
+			}
+			wp_update_post( $update );
 			update_post_meta( $post->ID, '_dcn_article_hash', $hash );
-			++$sum['updated'];
+			if ( ! $same ) {
+				++$sum['updated'];
+			}
+			if ( $promote ) {
+				++$sum['published'];
+			}
 			$id = $post->ID;
 		} else {
 			$id = wp_insert_post(
