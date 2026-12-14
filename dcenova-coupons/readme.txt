@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.16.1
+Stable tag: 2.16.2
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.16.2 =
+* Fix: the tab KIỂM ĐỊNH MÃ RIÊNG (the owner's own codes) is now read on "Save & sync now" and every hour, like MÃ CLAUDE TÌM. In 2.16.0/2.16.1 it was only read with the twice-daily sync, so the owner's codes did not get their Cart-tested badge or Activate Offer button right after the update.
 
 = 2.16.1 =
 * The button follows how the shopper really gets the discount (column 🧪 CÁCH NHẬN in MÃ CLAUDE TÌM and KIỂM ĐỊNH MÃ RIÊNG): only a code typed at checkout opens the "Get Code" window. A code applied by itself through our link shows "Activate Offer" (tag "Auto-applied"), one claimed from a pop-up / Claim button shows "Get Discount", the store's own automatic discount shows "Get Deal" - with one line on how to get it, so nobody copies a code that cannot be typed. Same /go/ link and click tracking as deals.
