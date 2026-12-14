@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.16.0 | 14/12/2026 | Sổ kiểm định: nhãn xanh đổi thành "Cart-tested", chỉ hiện khi mã đã chạy trong giỏ thật trong 7 ngày; mã thử giỏ không áp thì ghi rõ dưới ưu đãi và không tính vào "Up to X% off"; tiêu đề trang hãng có "Promo Codes"; H1 rõ hơn cho trang Stores, Coupons, Deals; trang How We Verify Deals nói về thử giỏ. Không đổi phần đo |
 | 2.15.9 | 14/12/2026 | Sửa lỗi bài viết kẹt ở nháp: bài Claude đã duyệt (cột ĐĂNG đổi sang auto) nay tự đăng ở lần web đọc Sheet tiếp theo, ngày đăng là ngày đó. Không đổi phần đo |
 | 2.15.8 | 13/12/2026 | Cột "Giảm Giá Khác": giảm qua link giới thiệu (không có mã) hiện thành deal "15% Off Through Our Link", không còn nút lấy mã; deal web tự đọc trùng con số với deal Claude/Sheet thì không hiện 2 lần; ưu đãi nhập cũ (tháng 10) trùng free ship / đăng ký với tab MÃ CLAUDE TÌM được gỡ. Không đổi phần đo |
 | 2.15.7 | 13/12/2026 | Mã Claude tìm và LINK ẢNH LOGO đọc mỗi giờ; tải logo như trình duyệt (Vivaia); mã Claude trùng tên với ưu đãi khác ghi rõ "Public Code From …'s Website"; mọi tab được có dòng ghi chú trên cùng; danh sách ưu đãi cho tab MÃ WEB TÌM và TẤT CẢ ƯU ĐÃI; khung "Shopping tips at …" trên trang hãng lấy từ tab MẸO MUA. Không đổi phần đo |

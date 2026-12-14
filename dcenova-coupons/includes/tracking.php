@@ -329,29 +329,42 @@ function dcn_within_days( $ymd, $days ) {
 }
 
 /**
- * The green "Verified" badge: the offer was checked against an official source.
- * - typed by hand on the offer screen: for 30 days;
- * - the owner's partner code / offer from the brand's affiliate program: while it is live;
- * - found by Claude on the store's site, seen on the store's site, or listed by the network: when that check is at most
- *   14 days old (the daily checks keep the date fresh; an offer that is no longer found loses the badge).
+ * The green badge (2.16.0: it reads "Cart-tested"). Shown only when the offer was really tried:
+ * - a code that went through in a real cart test in the last 7 days (cart-test log in the Google Sheet, see
+ *   verification.php) - whatever the code's origin, the owner's own codes included;
+ * - a date typed by hand on the offer screen ("I tried it myself"): for 7 days.
+ * Being the owner's partner code, or being seen on the store's site, no longer gives the badge on its own: the line
+ * under the offer still says where it comes from.
  */
 function dcn_verified_badge( $coupon_id ) {
-	$date = (string) get_post_meta( $coupon_id, '_dcn_verified', true );
-	if ( 'manual' === dcn_verify_src( $coupon_id ) ) {
-		return dcn_within_days( $date, 30 );
-	}
-	$origin = dcn_offer_origin( $coupon_id );
-	if ( 'partner' === $origin ) {
+	if ( function_exists( 'dcn_cart_tested' ) && dcn_cart_tested( $coupon_id ) ) {
 		return true;
 	}
-	if ( in_array( $origin, array( 'claude', 'store_site', 'network' ), true ) ) {
-		return dcn_within_days( $date, (int) apply_filters( 'dcn_verified_days', 14 ) );
+	if ( 'manual' === dcn_verify_src( $coupon_id ) ) {
+		$date = (string) get_post_meta( $coupon_id, '_dcn_verified', true );
+		return dcn_within_days( $date, function_exists( 'dcn_test_days' ) ? dcn_test_days() : 7 );
 	}
 	return false;
 }
 
-/** The line under the offer that says where it comes from and when it was checked ('' without a date). */
+/**
+ * The line under the offer that says where it comes from and when it was checked ('' without a date).
+ * 2.16.0: followed by the cart test (" · Cart-tested Dec 14, 2026", or "Didn't apply in our cart test ...").
+ */
 function dcn_checked_label( $coupon_id ) {
+	$label = dcn_origin_label( $coupon_id );
+	$test  = function_exists( 'dcn_test_note' ) ? dcn_test_note( $coupon_id ) : '';
+	if ( '' === $test ) {
+		return $label;
+	}
+	if ( 'claude' === dcn_offer_origin( $coupon_id ) && 0 === strpos( $test, 'Cart-tested' ) ) {
+		$label = str_replace( ' Apply it at checkout to confirm.', '', $label ); // it was confirmed in a cart
+	}
+	return '' === $label ? $test : rtrim( $label, '.' ) . ' · ' . $test;
+}
+
+/** Where the offer comes from and when it was last seen (the part before the cart test). */
+function dcn_origin_label( $coupon_id ) {
 	$date   = (string) get_post_meta( $coupon_id, '_dcn_verified', true );
 	$origin = dcn_offer_origin( $coupon_id );
 	if ( '' === $date && 'partner' === $origin ) {
@@ -362,7 +375,7 @@ function dcn_checked_label( $coupon_id ) {
 	}
 	$when = dcn_format_date( $date );
 	if ( 'manual' === dcn_verify_src( $coupon_id ) ) {
-		return 'Verified ' . $when;
+		return 'Tried by our team ' . $when; // 2.16.0: a date typed by hand = the owner tried the code
 	}
 	switch ( $origin ) {
 		case 'partner':
