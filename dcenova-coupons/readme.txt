@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.16.2
+Stable tag: 2.16.3
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,11 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.16.3 =
+* Stores > Google Sheet Sync shows when the tab KIỂM ĐỊNH MÃ RIÊNG was last read: rows, codes matched, updated, and why a tested code was not matched (also sent to the CẢNH BÁO tab).
+* The tab's link also falls back to the MÃ CLAUDE TÌM link (same spreadsheet).
+* A new cart test or a changed CÁCH NHẬN now empties the LiteSpeed page cache, so visitors see the new badge and button at once.
 
 = 2.16.2 =
 * Fix: the tab KIỂM ĐỊNH MÃ RIÊNG (the owner's own codes) is now read on "Save & sync now" and every hour, like MÃ CLAUDE TÌM. In 2.16.0/2.16.1 it was only read with the twice-daily sync, so the owner's codes did not get their Cart-tested badge or Activate Offer button right after the update.

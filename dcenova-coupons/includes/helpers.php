@@ -754,7 +754,7 @@ function dcn_note_content_change() {
 add_action(
 	'updated_post_meta',
 	function ( $meta_id, $post_id, $key ) {
-		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_expiry', '_dcn_featured', '_dcn_website' ), true ) ) {
+		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_expiry', '_dcn_featured', '_dcn_website', '_dcn_test_result', '_dcn_test_date', '_dcn_claim' ), true ) ) {
 			dcn_note_content_change();
 		}
 	},
@@ -764,7 +764,7 @@ add_action(
 add_action(
 	'added_post_meta',
 	function ( $meta_id, $post_id, $key ) {
-		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url' ), true ) ) {
+		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_test_result', '_dcn_test_date', '_dcn_claim' ), true ) ) {
 			dcn_note_content_change();
 		}
 	},
