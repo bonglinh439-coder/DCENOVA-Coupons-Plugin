@@ -568,6 +568,8 @@ function dcn_auto_update_home() {
 		return;
 	}
 	update_option( 'dcn_home_layout_version', DCN_VERSION, false );
+	// 2.16.5: purge now too (before headers are sent), not only at shutdown, so visitors get the new version's pages at once.
+	do_action( 'litespeed_purge_all' );
 	add_action(
 		'shutdown',
 		function () {

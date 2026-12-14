@@ -749,6 +749,12 @@ function dcn_unlock( $name ) {
  * WordPress fires updated_post_meta only when the value really changes, so a sync that changes nothing purges nothing.
  */
 function dcn_note_content_change() {
+	// 2.16.5: ask LiteSpeed to purge at once, while the response headers can still carry the purge.
+	// At shutdown LiteSpeed has already sent its headers (its own shutdown hook runs at priority 0), so a purge
+	// asked there only waits in a queue for the next uncached request.
+	if ( empty( $GLOBALS['dcn_content_changed'] ) ) {
+		do_action( 'litespeed_purge_all' );
+	}
 	$GLOBALS['dcn_content_changed'] = true;
 }
 add_action(

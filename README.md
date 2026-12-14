@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.16.5 | 14/12/2026 | Sửa lỗi: cập nhật plugin hoặc đồng bộ đổi mã / kết quả thử giỏ thì xoá bộ nhớ trang LiteSpeed ngay trong lần đó, khách thấy trang mới không cần xoá tay. Không đổi phần đo |
 | 2.16.4 | 14/12/2026 | Mức giảm tốt nhất của hãng (tiêu đề "Up to X% off") tính cả deal "Up to X%" khi deal đó thử giỏ ✅ trong 7 ngày. Không đổi phần đo |
 | 2.16.3 | 14/12/2026 | Trang Google Sheet Sync hiện lần đọc tab KIỂM ĐỊNH MÃ RIÊNG (số dòng, khớp, cập nhật, mã không khớp); kết quả thử giỏ mới / CÁCH NHẬN đổi thì xoá bộ nhớ trang LiteSpeed. Không đổi phần đo |
 | 2.16.2 | 14/12/2026 | Sửa lỗi: tab KIỂM ĐỊNH MÃ RIÊNG được đọc khi bấm Save & sync now và mỗi giờ (2.16.0/2.16.1 chỉ đọc 2 lần/ngày nên mã riêng chưa có nhãn / nút mới ngay). Không đổi phần đo |
