@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.15.9 | 14/12/2026 | Sửa lỗi bài viết kẹt ở nháp: bài Claude đã duyệt (cột ĐĂNG đổi sang auto) nay tự đăng ở lần web đọc Sheet tiếp theo, ngày đăng là ngày đó. Không đổi phần đo |
 | 2.15.8 | 13/12/2026 | Cột "Giảm Giá Khác": giảm qua link giới thiệu (không có mã) hiện thành deal "15% Off Through Our Link", không còn nút lấy mã; deal web tự đọc trùng con số với deal Claude/Sheet thì không hiện 2 lần; ưu đãi nhập cũ (tháng 10) trùng free ship / đăng ký với tab MÃ CLAUDE TÌM được gỡ. Không đổi phần đo |
 | 2.15.7 | 13/12/2026 | Mã Claude tìm và LINK ẢNH LOGO đọc mỗi giờ; tải logo như trình duyệt (Vivaia); mã Claude trùng tên với ưu đãi khác ghi rõ "Public Code From …'s Website"; mọi tab được có dòng ghi chú trên cùng; danh sách ưu đãi cho tab MÃ WEB TÌM và TẤT CẢ ƯU ĐÃI; khung "Shopping tips at …" trên trang hãng lấy từ tab MẸO MUA. Không đổi phần đo |
 | 2.15.4 | 02/12/2026 | Trang hãng không còn hiện 2 lần cùng một ưu đãi freeship/đăng ký (bản tự tìm nhường bản Claude/Sheet). Không đổi phần đo |
