@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.16.0
+Stable tag: 2.16.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.16.1 =
+* The button follows how the shopper really gets the discount (column 🧪 CÁCH NHẬN in MÃ CLAUDE TÌM and KIỂM ĐỊNH MÃ RIÊNG): only a code typed at checkout opens the "Get Code" window. A code applied by itself through our link shows "Activate Offer" (tag "Auto-applied"), one claimed from a pop-up / Claim button shows "Get Discount", the store's own automatic discount shows "Get Deal" - with one line on how to get it, so nobody copies a code that cannot be typed. Same /go/ link and click tracking as deals.
 
 = 2.16.0 =
 * Cart-test log: the green badge now reads "Cart-tested" and shows only when the code went through in a real cart test in the last 7 days (columns 🧪 KẾT QUẢ KIỂM ĐỊNH and 🧪 NGÀY THỬ GIỎ in tab MÃ CLAUDE TÌM, and the new tab KIỂM ĐỊNH MÃ RIÊNG for the owner's own codes). Being a partner code or being seen on the store's site no longer gives the badge on its own.

@@ -149,6 +149,8 @@ function dcn_test_columns( $header ) {
 			$col['date'] = $i;
 		} elseif ( ! isset( $col['example'] ) && 0 === strpos( $k, 'vi du gio' ) ) {
 			$col['example'] = $i;
+		} elseif ( ! isset( $col['claim'] ) && 'cach nhan' === $k ) {
+			$col['claim'] = $i; // 2.16.1
 		}
 	}
 	return $col;
@@ -197,7 +199,7 @@ function dcn_owner_test_rows_from_csv( $body ) {
 	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
 		++$line;
 		$row = array( 'line' => $line );
-		foreach ( array( 'store', 'code', 'result', 'date', 'example' ) as $f ) {
+		foreach ( array( 'store', 'code', 'result', 'date', 'example', 'claim' ) as $f ) {
 			$row[ $f ] = isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) $cells[ $col[ $f ] ] ) : '';
 		}
 		if ( '' === $row['store'] || '' === $row['code'] ) {
@@ -258,7 +260,8 @@ function dcn_owner_tests_sync() {
 				if ( 0 !== strcasecmp( trim( (string) get_post_meta( $id, '_dcn_code', true ) ), $row['code'] ) ) {
 					continue;
 				}
-				if ( dcn_test_save( $id, $row['result'], $row['date'], $row['example'] ) ) {
+				$changed = dcn_test_save( $id, $row['result'], $row['date'], $row['example'] );
+				if ( dcn_claim_save( $id, $row['claim'] ) || $changed ) {
 					++$sum['updated'];
 				}
 			}
@@ -272,3 +275,81 @@ function dcn_owner_tests_sync() {
 	return $sum;
 }
 add_action( 'dcn_sheet_sync_event', 'dcn_owner_tests_sync', 26 );
+
+/* ---------- 2.16.1: how the shopper gets the discount (column 🧪 CÁCH NHẬN) ---------- */
+
+/**
+ * CÁCH NHẬN text -> key: code (typed at checkout), link (applied by itself through our link), popup (through our link,
+ * then a pop-up / Redeem / Claim button on the store's page), auto (the store takes it off by itself, no code). '' = other.
+ */
+function dcn_claim_key( $text ) {
+	$k = dcn_test_hkey( $text );
+	if ( '' === $k ) {
+		return '';
+	}
+	if ( preg_match( '/popup|pop up|claim|redeem/', $k ) ) {
+		return 'popup';
+	}
+	if ( 0 === strpos( $k, 'nhap ma' ) ) {
+		return 'code';
+	}
+	if ( 0 === strpos( $k, 'tu ap' ) ) {
+		return 'link';
+	}
+	if ( 0 === strpos( $k, 'tu dong' ) ) {
+		return 'auto';
+	}
+	return '';
+}
+
+/** Save CÁCH NHẬN on one offer. Returns true when it changed. */
+function dcn_claim_save( $coupon_id, $text ) {
+	$key = dcn_claim_key( $text );
+	if ( (string) get_post_meta( $coupon_id, '_dcn_claim', true ) === $key ) {
+		return false;
+	}
+	if ( '' === $key ) {
+		delete_post_meta( $coupon_id, '_dcn_claim' );
+	} else {
+		update_post_meta( $coupon_id, '_dcn_claim', $key );
+	}
+	return true;
+}
+
+/** A code offer whose code the shopper cannot type (link / pop-up / store's own discount). */
+function dcn_code_not_typed( $coupon_id ) {
+	return in_array( (string) get_post_meta( $coupon_id, '_dcn_claim', true ), array( 'link', 'popup', 'auto' ), true );
+}
+
+/** Show the "Get Code" window (copy the code)? Only for a code the shopper types at checkout. */
+function dcn_show_as_code( $coupon_id, $type, $code ) {
+	return 'code' === $type && '' !== (string) $code && ! dcn_code_not_typed( $coupon_id );
+}
+
+/** Button text of an offer that opens the store: Activate Offer / Get Discount / Get Deal / the usual label. */
+function dcn_offer_button_label( $coupon_id, $type ) {
+	if ( 'code' === $type ) {
+		$labels = array( 'link' => 'Activate Offer', 'popup' => 'Get Discount', 'auto' => 'Get Deal' );
+		$claim  = (string) get_post_meta( $coupon_id, '_dcn_claim', true );
+		if ( isset( $labels[ $claim ] ) ) {
+			return $labels[ $claim ];
+		}
+	}
+	return dcn_button_label( $type );
+}
+
+/** Small tag on the card instead of "Code" when there is nothing to type. */
+function dcn_claim_badge( $coupon_id ) {
+	$labels = array( 'link' => 'Auto-applied', 'popup' => 'Claim offer', 'auto' => 'No code needed' );
+	return $labels[ (string) get_post_meta( $coupon_id, '_dcn_claim', true ) ] ?? '';
+}
+
+/** One line on how to get it (cards). */
+function dcn_claim_note( $coupon_id ) {
+	$notes = array(
+		'link'  => 'The discount is applied at checkout when you shop through this link - no code to type.',
+		'popup' => 'Shop through this link, then claim the discount from the pop-up or "Claim" button on the store\'s page.',
+		'auto'  => 'The store takes the discount off automatically - no code needed.',
+	);
+	return $notes[ (string) get_post_meta( $coupon_id, '_dcn_claim', true ) ] ?? '';
+}

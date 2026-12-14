@@ -108,10 +108,10 @@ function dcn_offer_button_html( $offer, $class, $label = '' ) {
 	$type     = dcn_coupon_type( $id );
 	$code     = (string) get_post_meta( $id, '_dcn_code', true );
 	$go       = dcn_go_url( 'c', $id );
-	if ( 'code' === $type && '' !== $code ) {
+	if ( function_exists( 'dcn_show_as_code' ) ? dcn_show_as_code( $id, $type, $code ) : ( 'code' === $type && '' !== $code ) ) {
 		return '<button type="button" class="dcn-btn ' . esc_attr( $class ) . ' dcn-reveal" data-go="' . esc_url( $go ) . '" data-code="' . esc_attr( $code ) . '"' . dcn_reveal_data_attrs( $id, $store_id ) . '><span class="dcn-reveal__label">' . esc_html( $label ? $label : 'Get Code' ) . '</span><span class="dcn-reveal__peek" aria-hidden="true">' . esc_html( mb_substr( $code, -3 ) ) . '</span></button>';
 	}
-	return '<a class="dcn-btn ' . esc_attr( $class ) . '" href="' . esc_url( $go ) . '" target="_blank" rel="nofollow sponsored noopener"' . dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ) . '>' . esc_html( dcn_button_label( $type ) ) . ' &rarr;</a>';
+	return '<a class="dcn-btn ' . esc_attr( $class ) . '" href="' . esc_url( $go ) . '" target="_blank" rel="nofollow sponsored noopener"' . dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ) . '>' . esc_html( function_exists( 'dcn_offer_button_label' ) ? dcn_offer_button_label( $id, $type ) : dcn_button_label( $type ) ) . ' &rarr;</a>';
 }
 
 /** Where a highlighted offer works: a flag + country, or nothing when it is not limited. */
@@ -580,10 +580,10 @@ function dcn_sc_deal_of_day() {
 	$expiry   = get_post_meta( $id, '_dcn_expiry', true );
 	$brand    = sanitize_hex_color( (string) get_post_meta( $store_id, '_dcn_brand_color', true ) );
 	$go       = dcn_go_url( 'c', $id );
-	if ( 'code' === $type && '' !== $code ) {
+	if ( function_exists( 'dcn_show_as_code' ) ? dcn_show_as_code( $id, $type, $code ) : ( 'code' === $type && '' !== $code ) ) {
 		$button = '<button type="button" class="dcn-btn dcn-dotd__btn dcn-reveal" data-go="' . esc_url( $go ) . '" data-code="' . esc_attr( $code ) . '"' . dcn_reveal_data_attrs( $id, $store_id ) . '><span class="dcn-reveal__label">Get Code</span><span class="dcn-reveal__peek" aria-hidden="true">' . esc_html( mb_substr( $code, -3 ) ) . '</span></button>';
 	} else {
-		$button = '<a class="dcn-btn dcn-dotd__btn" href="' . esc_url( $go ) . '" target="_blank" rel="nofollow sponsored noopener"' . dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ) . '>' . esc_html( dcn_button_label( $type ) ) . ' &rarr;</a>';
+		$button = '<a class="dcn-btn dcn-dotd__btn" href="' . esc_url( $go ) . '" target="_blank" rel="nofollow sponsored noopener"' . dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ) . '>' . esc_html( function_exists( 'dcn_offer_button_label' ) ? dcn_offer_button_label( $id, $type ) : dcn_button_label( $type ) ) . ' &rarr;</a>';
 	}
 	return '<div class="dcn dcn-dotd dcn-anim"' . ( $brand ? ' style="--dcn-brand:' . esc_attr( $brand ) . '"' : '' ) . '>'
 		. '<div class="dcn-dotd__media"><span class="dcn-dotd__eyebrow">&#9889; Deal of the Day</span>'

@@ -282,6 +282,15 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 	if ( '' !== $checked_label ) {
 		$meta[] = esc_html( $checked_label );
 	}
+	// 2.16.1: a code the shopper cannot type says how to get the discount.
+	$show_code = function_exists( 'dcn_show_as_code' ) ? dcn_show_as_code( $id, $type, $code ) : ( 'code' === $type );
+	$claim     = ( 'code' === $type && ! $show_code && function_exists( 'dcn_claim_note' ) ) ? dcn_claim_note( $id ) : '';
+	if ( '' !== $claim && ! $expired ) {
+		array_unshift( $meta, esc_html( $claim ) );
+	}
+	if ( '' !== $claim && preg_match( '/\b(use|enter|apply)\b[^.]*\bcode\b/i', $desc ) ) {
+		$desc = ''; // "Use the code at checkout" is wrong when there is nothing to type
+	}
 	// 2.16.0: one real cart from the last test ("Tried on a $68 dress: -$10.20"), only while the test is fresh.
 	$cart_example = ( ! $expired && function_exists( 'dcn_test_example' ) ) ? dcn_test_example( $id ) : '';
 	if ( '' !== $cart_example ) {
@@ -303,7 +312,7 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 
 	ob_start();
 	?>
-	<article class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>" data-kind="<?php echo 'code' === $type ? 'code' : 'deal'; ?>" data-region="<?php echo esc_attr( implode( ' ', dcn_region_codes( $region ) ) ); ?>"<?php echo function_exists( 'dcn_ship_data_attrs' ) ? dcn_ship_data_attrs( $store_id ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>>
+	<article class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>" data-kind="<?php echo $show_code ? 'code' : 'deal'; ?>" data-region="<?php echo esc_attr( implode( ' ', dcn_region_codes( $region ) ) ); ?>"<?php echo function_exists( 'dcn_ship_data_attrs' ) ? dcn_ship_data_attrs( $store_id ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>>
 		<?php if ( $show_store ) : ?>
 			<div class="dcn-card__stub">
 				<a<?php echo dcn_logo_box_attrs( $store_id, 'dcn-card__logo' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?> href="<?php echo esc_url( $store_id ? get_permalink( $store_id ) : '#' ); ?>" tabindex="-1">
@@ -321,7 +330,7 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 		<?php endif; ?>
 		<div class="dcn-card__body">
 			<div class="dcn-card__tags">
-				<span class="dcn-badge dcn-badge--<?php echo esc_attr( $type ); ?>"><?php echo esc_html( $types[ $type ] ?? 'Deal' ); ?></span>
+				<span class="dcn-badge dcn-badge--<?php echo esc_attr( $type ); ?>"><?php echo esc_html( ( 'code' === $type && ! $show_code && function_exists( 'dcn_claim_badge' ) && '' !== dcn_claim_badge( $id ) ) ? dcn_claim_badge( $id ) : ( $types[ $type ] ?? 'Deal' ) ); ?></span>
 				<?php if ( ! $expired && dcn_is_partner_code( $id ) ) : ?>
 					<span class="dcn-badge dcn-badge--partner" title="Our own code from the brand's partner program">DCENOVA Code</span>
 				<?php endif; ?>
@@ -343,7 +352,7 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 				<p class="dcn-card__desc"><?php echo esc_html( wp_trim_words( $desc, 40 ) ); ?></p>
 			<?php endif; ?>
 			<p class="dcn-card__meta"><?php echo implode( ' <span aria-hidden="true">&middot;</span> ', $meta ); // phpcs:ignore WordPress.Security.EscapeOutput -- parts escaped above. ?></p>
-			<?php if ( 'code' === $type && ! $expired && ! $show_store ) : ?>
+			<?php if ( $show_code && ! $expired && ! $show_store ) : ?>
 				<?php $summary = dcn_vote_summary( $id ); ?>
 				<div class="dcn-vote" data-id="<?php echo (int) $id; ?>">
 					<span class="dcn-vote__q">Did it work?</span>
@@ -359,13 +368,13 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 			<?php endif; ?>
 		</div>
 		<div class="dcn-card__action">
-			<?php if ( 'code' === $type ) : ?>
+			<?php if ( $show_code ) : ?>
 				<button type="button" class="dcn-btn dcn-reveal<?php echo $expired ? ' dcn-btn--muted' : ''; ?>" data-go="<?php echo esc_url( $go ); ?>" data-code="<?php echo esc_attr( $code ); ?>"<?php echo dcn_reveal_data_attrs( $id, $store_id ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>>
 					<span class="dcn-reveal__label"><?php echo esc_html( $expired ? 'Try Code' : dcn_button_label( 'code' ) ); ?></span>
 					<span class="dcn-reveal__peek" aria-hidden="true"><?php echo esc_html( mb_substr( $code, -3 ) ); ?></span>
 				</button>
 			<?php else : ?>
-				<a class="dcn-btn<?php echo $expired ? ' dcn-btn--muted' : ''; ?>" href="<?php echo esc_url( $go ); ?>" target="_blank" rel="nofollow sponsored noopener"<?php echo dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>><?php echo esc_html( dcn_button_label( $type ) ); ?></a>
+				<a class="dcn-btn<?php echo $expired ? ' dcn-btn--muted' : ''; ?>" href="<?php echo esc_url( $go ); ?>" target="_blank" rel="nofollow sponsored noopener"<?php echo dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>><?php echo esc_html( function_exists( 'dcn_offer_button_label' ) ? dcn_offer_button_label( $id, $type ) : dcn_button_label( $type ) ); ?></a>
 			<?php endif; ?>
 		</div>
 	</article>
@@ -404,12 +413,13 @@ function dcn_coupon_compact_html( $coupon ) {
 	if ( $expiry && $expiry <= gmdate( 'Y-m-d', strtotime( dcn_today() . ' +7 days' ) ) ) {
 		$meta .= '<span class="dcn-mini__soon">Ends ' . esc_html( dcn_format_date( $expiry ) ) . '</span>';
 	}
-	if ( 'code' === $type && '' !== $code ) {
+	$show_code = function_exists( 'dcn_show_as_code' ) ? dcn_show_as_code( $id, $type, $code ) : ( 'code' === $type && '' !== $code );
+	if ( $show_code ) {
 		$button = '<button type="button" class="dcn-mini__btn dcn-reveal" data-go="' . esc_url( $go ) . '" data-code="' . esc_attr( $code ) . '"' . dcn_reveal_data_attrs( $id, $store_id ) . '>' . $copy_svg . '<span class="dcn-mini__code">' . esc_html__( 'Get Code', 'dcenova-coupons' ) . '</span><span class="dcn-mini__peek" aria-hidden="true">' . esc_html( mb_substr( (string) $code, -3 ) ) . '</span></button>'; // 2.12.5: code only after the click.
 	} else {
-		$button = '<a class="dcn-mini__btn dcn-mini__btn--deal" href="' . esc_url( $go ) . '" target="_blank" rel="nofollow sponsored noopener"' . dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ) . '>' . esc_html( dcn_button_label( $type ) ) . ' <span aria-hidden="true">&rsaquo;</span></a>';
+		$button = '<a class="dcn-mini__btn dcn-mini__btn--deal" href="' . esc_url( $go ) . '" target="_blank" rel="nofollow sponsored noopener"' . dcn_action_attr( 'deal' ) . dcn_track_attr( $id, $store_id, $go ) . '>' . esc_html( function_exists( 'dcn_offer_button_label' ) ? dcn_offer_button_label( $id, $type ) : dcn_button_label( $type ) ) . ' <span aria-hidden="true">&rsaquo;</span></a>';
 	}
-	return '<article class="dcn-mini" data-kind="' . ( 'code' === $type ? 'code' : 'deal' ) . '" data-region="' . esc_attr( implode( ' ', dcn_region_codes( $region ) ) ) . '"' . ( function_exists( 'dcn_ship_data_attrs' ) ? dcn_ship_data_attrs( $store_id ) : '' ) . '>'
+	return '<article class="dcn-mini" data-kind="' . ( $show_code ? 'code' : 'deal' ) . '" data-region="' . esc_attr( implode( ' ', dcn_region_codes( $region ) ) ) . '"' . ( function_exists( 'dcn_ship_data_attrs' ) ? dcn_ship_data_attrs( $store_id ) : '' ) . '>'
 		. '<a' . dcn_logo_box_attrs( $store_id, 'dcn-mini__logo' ) . ' href="' . esc_url( $store_id ? get_permalink( $store_id ) : '#' ) . '" tabindex="-1">' . dcn_store_logo_html( $store_id, 'medium' ) . '</a>'
 		. '<div class="dcn-mini__body"><div class="dcn-mini__top">'
 		. ( $store_id ? '<a class="dcn-mini__store" href="' . esc_url( get_permalink( $store_id ) ) . '">' . esc_html( get_the_title( $store_id ) ) . '</a>' : '' )
