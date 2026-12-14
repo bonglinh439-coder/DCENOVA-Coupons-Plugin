@@ -587,6 +587,12 @@ function dcn_auto_update_home() {
 	if ( get_option( 'dcn_setup_done' ) && ! get_page_by_path( 'how-we-verify-deals' ) ) {
 		dcn_setup_site_pages( array( 'how-we-verify-deals' ) );
 	}
+	// 2.16.0: the page still has the old DCENOVA text (it promised that reported codes are hidden, which the site has
+	// not done since 2.14.2) -> the new text about cart tests. A page the owner rewrote is never touched.
+	$verify = get_page_by_path( 'how-we-verify-deals' );
+	if ( $verify && 'publish' === $verify->post_status && false !== strpos( $verify->post_content, 'it is hidden and checked again before it comes back' ) ) {
+		dcn_setup_site_pages( array( 'how-we-verify-deals' ), true );
+	}
 	$home_id = (int) get_option( 'page_on_front' );
 	$home    = $home_id ? get_post( $home_id ) : null;
 	if ( ! $home || 'page' !== $home->post_type || ! dcn_home_is_ours( $home->post_content ) ) {

@@ -282,6 +282,11 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 	if ( '' !== $checked_label ) {
 		$meta[] = esc_html( $checked_label );
 	}
+	// 2.16.0: one real cart from the last test ("Tried on a $68 dress: -$10.20"), only while the test is fresh.
+	$cart_example = ( ! $expired && function_exists( 'dcn_test_example' ) ) ? dcn_test_example( $id ) : '';
+	if ( '' !== $cart_example ) {
+		$meta[] = esc_html( dcn_hide_code_in_text( $cart_example, (string) $code ) );
+	}
 	// 2.14.0: the old "Copied X times" counted /go/ visits, not copies - it is no longer shown to visitors
 	// (the number stays in the admin lists).
 
@@ -321,7 +326,7 @@ function dcn_coupon_card_html( $coupon, $show_store = true, $expired = false ) {
 					<span class="dcn-badge dcn-badge--partner" title="Our own code from the brand's partner program">DCENOVA Code</span>
 				<?php endif; ?>
 				<?php if ( ! $expired && dcn_verified_badge( $id ) ) : ?>
-					<span class="dcn-badge dcn-badge--verified">&#10003; Verified</span>
+					<span class="dcn-badge dcn-badge--verified" title="This code went through in a real cart in the last 7 days">&#10003; Cart-tested</span>
 				<?php endif; ?>
 				<?php if ( $featured ) : ?>
 					<span class="dcn-badge dcn-badge--hot">Top offer</span>
@@ -391,7 +396,7 @@ function dcn_coupon_compact_html( $coupon ) {
 	$expiry   = get_post_meta( $id, '_dcn_expiry', true );
 	$go       = dcn_go_url( 'c', $id );
 	$copy_svg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
-	$meta     = dcn_verified_badge( $id ) ? '<span class="dcn-mini__ok">&#10003; Verified</span>' : '';
+	$meta     = dcn_verified_badge( $id ) ? '<span class="dcn-mini__ok">&#10003; Cart-tested</span>' : '';
 	$region   = (string) get_post_meta( $id, '_dcn_region', true );
 	if ( $region && 'worldwide' !== strtolower( $region ) ) {
 		$meta .= dcn_region_html( $region, 'dcn-region--mini' ); // country-only offers say so on the homepage too
@@ -715,13 +720,14 @@ function dcn_all_store_savings() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT p.post_title AS title, s.meta_value AS store_id, t.meta_value AS type, c.meta_value AS code
+			"SELECT p.post_title AS title, s.meta_value AS store_id, t.meta_value AS type, c.meta_value AS code, r.meta_value AS test
 			FROM {$wpdb->posts} p
 			INNER JOIN {$wpdb->postmeta} s ON s.post_id = p.ID AND s.meta_key = '_dcn_store_id'
 			INNER JOIN {$wpdb->posts} st ON st.ID = s.meta_value AND st.post_type = 'dcn_store' AND st.post_status = 'publish'
 			LEFT JOIN {$wpdb->postmeta} e ON e.post_id = p.ID AND e.meta_key = '_dcn_expiry'
 			LEFT JOIN {$wpdb->postmeta} t ON t.post_id = p.ID AND t.meta_key = '_dcn_type'
 			LEFT JOIN {$wpdb->postmeta} c ON c.post_id = p.ID AND c.meta_key = '_dcn_code'
+			LEFT JOIN {$wpdb->postmeta} r ON r.post_id = p.ID AND r.meta_key = '_dcn_test_result'
 			WHERE p.post_type = 'dcn_coupon' AND p.post_status = 'publish'
 			AND ( e.meta_value IS NULL OR e.meta_value = '' OR e.meta_value >= %s )",
 			dcn_today()
@@ -739,6 +745,10 @@ function dcn_all_store_savings() {
 			);
 		}
 		++$map[ $id ]['count'];
+		// 2.16.0: a code that did not go through in its last cart test never gives the store's "Up to X% off".
+		if ( function_exists( 'dcn_test_failed' ) && dcn_test_failed( (string) $row->test ) ) {
+			continue;
+		}
 		$value = dcn_value_from_title( html_entity_decode( $row->title, ENT_QUOTES, 'UTF-8' ), dcn_normalise_type( (string) $row->type, (string) $row->code ) );
 		if ( 'OFF' === $value[1] && preg_match( '/^(\d+)%$/', $value[0], $m ) ) {
 			$map[ $id ]['pct'] = max( $map[ $id ]['pct'], (int) $m[1] );
@@ -1720,14 +1730,35 @@ function dcn_document_title( $parts ) {
 	}
 	$month = gmdate( 'F Y' );
 	if ( is_singular( 'dcn_store' ) ) {
-		$best           = dcn_store_best_label( get_queried_object_id() );
-		$parts['title'] = preg_match( '/^Up to /', $best )
-			? sprintf( '%1$s Coupons: %2$s - %3$s', single_post_title( '', false ), $best, $month )
-			: sprintf( '%s Coupons & Promo Codes - %s', single_post_title( '', false ), $month );
+		$parts['title'] = dcn_store_seo_title( single_post_title( '', false ), dcn_store_best_label( get_queried_object_id() ), $month );
 	} elseif ( is_tax( 'dcn_category' ) ) {
 		$parts['title'] = sprintf( '%s Coupons & Deals - %s', single_term_title( '', false ), $month );
 	}
 	return $parts;
+}
+
+/**
+ * 2.16.0: the store page's title always says "Promo Codes" (what shoppers type: "lacemade promo code").
+ * "Lacemade Coupons & Promo Codes: Up to 50% off - December 2026"; when that is longer than 60 characters the month
+ * goes first, then "& Promo Codes" (Google cuts long titles).
+ */
+function dcn_store_seo_title( $name, $best, $month ) {
+	$name = trim( (string) $name );
+	if ( ! preg_match( '/^Up to /', (string) $best ) ) {
+		return sprintf( '%s Coupons & Promo Codes - %s', $name, $month );
+	}
+	$tries = array(
+		sprintf( '%1$s Coupons & Promo Codes: %2$s - %3$s', $name, $best, $month ),
+		sprintf( '%1$s Coupons & Promo Codes: %2$s', $name, $best ),
+		sprintf( '%1$s Promo Codes: %2$s - %3$s', $name, $best, $month ),
+		sprintf( '%1$s Promo Codes: %2$s', $name, $best ),
+	);
+	foreach ( $tries as $t ) {
+		if ( strlen( html_entity_decode( $t, ENT_QUOTES, 'UTF-8' ) ) <= 60 ) {
+			return $t;
+		}
+	}
+	return end( $tries );
 }
 
 add_action( 'wp_head', 'dcn_meta_description', 1 );

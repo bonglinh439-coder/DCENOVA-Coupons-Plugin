@@ -66,6 +66,19 @@ function dcn_listing_drop_intro( $content ) {
 	return preg_replace( '#^\s*<p[^>]*>.*?</p>#s', '', $content, 1 );
 }
 
+/**
+ * 2.16.0: a heading that says what the page holds ("Stores" alone tells Google little). The breadcrumb and the menu
+ * keep the page's short name.
+ */
+function dcn_listing_h1( $slug, $fallback ) {
+	$map = array(
+		'stores'  => 'All Stores A-Z: Coupons & Promo Codes',
+		'coupons' => 'Coupon Codes & Promo Codes for ' . gmdate( 'F Y' ),
+		'deals'   => 'Today\'s Deals & Free Shipping Offers',
+	);
+	return (string) apply_filters( 'dcn_listing_h1', $map[ $slug ] ?? html_entity_decode( (string) $fallback, ENT_QUOTES, 'UTF-8' ), $slug );
+}
+
 /** Hero HTML for a listing page. */
 function dcn_listing_hero( $slug ) {
 	$post  = get_queried_object();
@@ -87,7 +100,7 @@ function dcn_listing_hero( $slug ) {
 	$out  = '<div class="dcn dcn-band dcn-band--dark dcn-phero dcn-phero--' . esc_attr( $slug ) . '"><div class="dcn-band__inner">';
 	$out .= '<nav class="dcn-phero__crumbs" aria-label="Breadcrumb"><a href="' . esc_url( home_url( '/' ) ) . '">Home</a><span aria-hidden="true">/</span><span aria-current="page">' . esc_html( get_the_title( $post ) ) . '</span></nav>';
 	$out .= '<p class="dcn-phero__eyebrow">' . ( function_exists( 'dcn_nav_icon' ) ? dcn_nav_icon( $pages[ $slug ][1] ) : '' ) . esc_html( $pages[ $slug ][0] ) . '</p>';
-	$out .= '<h1 class="dcn-phero__title">' . esc_html( get_the_title( $post ) ) . '</h1>';
+	$out .= '<h1 class="dcn-phero__title">' . esc_html( dcn_listing_h1( $slug, get_the_title( $post ) ) ) . '</h1>';
 	$out .= '<p class="dcn-phero__sub">' . esc_html( $sub ) . '</p>';
 	if ( in_array( $slug, array( 'coupons', 'deals' ), true ) ) {
 		$ph   = 'coupons' === $slug ? __( 'Type a store name…', 'dcenova-coupons' ) : __( 'Search deals by store or product', 'dcenova-coupons' );

@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.15.9
+Stable tag: 2.16.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,13 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.16.0 =
+* Cart-test log: the green badge now reads "Cart-tested" and shows only when the code went through in a real cart test in the last 7 days (columns 🧪 KẾT QUẢ KIỂM ĐỊNH and 🧪 NGÀY THỬ GIỎ in tab MÃ CLAUDE TÌM, and the new tab KIỂM ĐỊNH MÃ RIÊNG for the owner's own codes). Being a partner code or being seen on the store's site no longer gives the badge on its own.
+* A code that did not go through in its last cart test says so under the offer ("Didn't apply in our cart test on <date> - re-checking"); it is not hidden, and it no longer gives the store's "Up to X% off".
+* Optional column "🧪 VÍ DỤ GIỎ (tiếng Anh, web hiện)": one short English line from the last cart test, shown under the offer while the test is fresh.
+* SEO: store page titles say "Coupons & Promo Codes" ("Lacemade Coupons & Promo Codes: Up to 50% off", month added when it fits in 60 characters). Clearer H1 on the Stores, Coupons and Deals pages.
+* The "How We Verify Deals" page explains the cart tests. An unedited page with the old text (it promised reported codes are hidden) is updated once.
 
 = 2.15.9 =
 * Fix: an article first saved as a draft and later switched to ĐĂNG = auto in the BÀI VIẾT tab (after Claude reviewed it) is now published at the next sync, dated that day. Before, only its text was updated and it stayed a draft forever.

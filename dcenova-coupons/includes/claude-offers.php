@@ -107,6 +107,7 @@ function dcn_claude_offer_rows( $tab_url ) {
 		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		return new WP_Error( 'claude_offers', 'The MÃ CLAUDE TÌM tab needs TÊN DỰ ÁN, ƯU ĐÃI and LINK NGUỒN columns.' );
 	}
+	$tcol = function_exists( 'dcn_test_columns' ) ? dcn_test_columns( $header ) : array(); // 2.16.0: 🧪 cart-test columns
 	$rows = array();
 	$line = $header_row; // 2.15.6: real Sheet row numbers when a note row is above the column names
 	while ( ( $cells = fgetcsv( $fh, 0, ',', '"', '\\' ) ) !== false ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
@@ -114,6 +115,9 @@ function dcn_claude_offer_rows( $tab_url ) {
 		$row = array( 'line' => $line );
 		foreach ( array_keys( $map ) as $f ) {
 			$row[ $f ] = isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) $cells[ $col[ $f ] ] ) : '';
+		}
+		foreach ( array( 'test_result' => 'result', 'test_date' => 'date', 'test_example' => 'example' ) as $f => $t ) {
+			$row[ $f ] = isset( $tcol[ $t ], $cells[ $tcol[ $t ] ] ) ? trim( (string) $cells[ $tcol[ $t ] ] ) : '';
 		}
 		if ( '' === $row['store'] || '' === $row['title'] ) {
 			continue;
@@ -229,7 +233,7 @@ function dcn_claude_offers_sync() {
 			$title .= ' ' . ( '' !== $code ? sprintf( '(Public Code From %s\'s Website)', $name ) : sprintf( '(On %s\'s Website)', $name ) );
 		}
 		// 2.15.7: the tab is read every hour - a row that did not change is not written again (no cache purge).
-		$hash = md5( wp_json_encode( array( $title, $desc, $type, $code, $source, $row['terms'], $row['region'], $row['expiry'], $row['checked'], $row['found'], $gone ) ) );
+		$hash = md5( wp_json_encode( array( $title, $desc, $type, $code, $source, $row['terms'], $row['region'], $row['expiry'], $row['checked'], $row['found'], $gone, $row['test_result'], $row['test_date'], $row['test_example'] ) ) );
 		if ( $found ) {
 			$id     = (int) $found[0];
 			$status = get_post_status( $id );
@@ -305,6 +309,9 @@ function dcn_claude_offers_sync() {
 		$checked = dcn_parse_date( '' !== $row['checked'] ? $row['checked'] : $row['found'] );
 		update_post_meta( $id, '_dcn_verified', $checked ? $checked : dcn_today() );
 		update_post_meta( $id, '_dcn_claude_hash', $hash );
+		if ( function_exists( 'dcn_test_save' ) ) {
+			dcn_test_save( $id, $row['test_result'], $row['test_date'], $row['test_example'] ); // 2.16.0: the cart-test log
+		}
 		if ( function_exists( 'dcn_event_expire_offer' ) ) {
 			dcn_event_expire_offer( $id ); // 2.15.5: an offer named after an event that is over stays expired
 		}
@@ -355,6 +362,11 @@ function dcn_claude_offers_report_rows() {
 	$last = (array) get_option( 'dcn_claude_offers_last', array() );
 	$rows = array();
 	foreach ( array_slice( (array) ( $last['errors'] ?? array() ), 0, 20 ) as $err ) {
+		$rows[] = array( 'CLAUDE OFFER SKIPPED', '', '', $err );
+	}
+	// 2.16.0: the KIỂM ĐỊNH MÃ RIÊNG tab could not be read (same report type, so the CẢNH BÁO tab needs no change).
+	$tests = (array) get_option( 'dcn_owner_tests_last', array() );
+	foreach ( array_slice( (array) ( $tests['errors'] ?? array() ), 0, 5 ) as $err ) {
 		$rows[] = array( 'CLAUDE OFFER SKIPPED', '', '', $err );
 	}
 	return $rows;
