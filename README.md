@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.17.0 | 14/12/2026 | Trang nhóm hàng (/category/…/) thành cẩm nang mua: ưu đãi đã thử giỏ 7 ngày lên đầu, mẹo mua của các hãng trong nhóm (tab MẸO MUA), bài Guides có hãng trong nhóm, nút nhảy nhanh, câu hỏi FAQ "mã nào đã thử". Không đổi phần đo |
 | 2.16.5 | 14/12/2026 | Sửa lỗi: cập nhật plugin hoặc đồng bộ đổi mã / kết quả thử giỏ thì xoá bộ nhớ trang LiteSpeed ngay trong lần đó, khách thấy trang mới không cần xoá tay. Không đổi phần đo |
 | 2.16.4 | 14/12/2026 | Mức giảm tốt nhất của hãng (tiêu đề "Up to X% off") tính cả deal "Up to X%" khi deal đó thử giỏ ✅ trong 7 ngày. Không đổi phần đo |
 | 2.16.3 | 14/12/2026 | Trang Google Sheet Sync hiện lần đọc tab KIỂM ĐỊNH MÃ RIÊNG (số dòng, khớp, cập nhật, mã không khớp); kết quả thử giỏ mới / CÁCH NHẬN đổi thì xoá bộ nhớ trang LiteSpeed. Không đổi phần đo |
