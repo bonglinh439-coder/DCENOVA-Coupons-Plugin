@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.16.4
+Stable tag: 2.16.5
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.16.5 =
+* Fix: after a plugin update, or when a sync changes a code, link or cart test, the LiteSpeed page cache is now emptied in the same request (before the page headers go out). Before, the purge was asked at the very end of the request, when LiteSpeed had already sent its headers, so visitors could keep seeing the old page until the cache was purged by hand.
 
 = 2.16.4 =
 * A store's best saving ("Up to X% off" in the page title, store tiles and lists) now also counts an "Up to X%" sale, but only when that sale passed a cart test (✅) in the last 7 days. Untested, conditional (⚠) or no-better (➖) "up to" sales still never become the headline figure.
