@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.17.0
+Stable tag: 2.18.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.18.0 =
+* New: Kit (kit.com) connection on Stores > Subscribers. Paste a Kit v4 API key (and optionally a Kit form ID): every confirmed sign-up is sent to Kit right away, anything not sent is retried every hour, and unsubscribing on the site also unsubscribes in Kit. The key is checked on save and never shown again. No tracking code added.
 
 = 2.17.0 =
 * New: each category page (/category/<name>/) is now a small shopping guide. Jump links at the top, then the offers our team applied in a real cart in the last 7 days (with the cart example), the other offers, "Buying tips for <category>" (shipping, returns, combining codes of each store, from the MẸO MUA tab), the guides that feature the category's stores, all stores and the FAQ (new question: which codes have been tested). A category without tests, tips or guides looks as before.

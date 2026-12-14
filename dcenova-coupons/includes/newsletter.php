@@ -262,6 +262,10 @@ function dcn_subscribers_page() {
 			}
 		}
 		$notice = $ids ? sprintf( 'Settings saved. %d subscriber(s) deleted.', count( $ids ) ) : 'Settings saved.';
+		if ( function_exists( 'dcn_kit_save_settings' ) ) {
+			$kit    = dcn_kit_save_settings(); // 2.18.0
+			$notice = trim( $notice . ' ' . $kit );
+		}
 	}
 	$paged = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification
 	$query = new WP_Query(
@@ -281,15 +285,16 @@ function dcn_subscribers_page() {
 		<?php endif; ?>
 		<p><strong><?php echo (int) $counts->publish; ?></strong> subscribed<?php echo $counts->pending ? ' &middot; <strong>' . (int) $counts->pending . '</strong> waiting for email confirmation' : ''; ?>.
 			<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'edit.php?post_type=dcn_store&page=dcn-subscribers&dcn_export_subscribers=1' ), 'dcn_export_subscribers' ) ); ?>">Download list (CSV / Excel)</a></p>
-		<p class="description">To send newsletters, import this file into a free email service such as Brevo or Mailchimp - they handle sending, unsubscribe links and spam rules for you. Only email people who are on this list.</p>
+		<p class="description">To send newsletters, connect Kit below (new subscribers go there by themselves), or import this file into another email service. Kit handles sending, unsubscribe links and spam rules. Only email people who are on this list.</p>
 		<form method="post">
 			<?php wp_nonce_field( 'dcn_subs', 'dcn_subs_nonce' ); ?>
+			<?php echo function_exists( 'dcn_kit_settings_html' ) ? dcn_kit_settings_html() : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>
 			<p><label><input type="checkbox" name="dcn_confirm" value="1" <?php checked( dcn_newsletter_confirm_on() ); ?>> Ask new subscribers to confirm by email (double opt-in, recommended once your site can send email - for example after installing WP Mail SMTP on your hosting)</label></p>
 			<table class="widefat striped" style="max-width:900px">
-				<thead><tr><td class="check-column"></td><th>Email</th><th>Status</th><th>Date</th><th>Signed up on</th></tr></thead>
+				<thead><tr><td class="check-column"></td><th>Email</th><th>Status</th><th>Date</th><th>Signed up on</th><th>Kit</th></tr></thead>
 				<tbody>
 				<?php if ( ! $query->posts ) : ?>
-					<tr><td colspan="5">No subscribers yet. The sign-up box is on your homepage and in the footer.</td></tr>
+					<tr><td colspan="6">No subscribers yet. The sign-up box is on your homepage and in the footer.</td></tr>
 				<?php endif; ?>
 				<?php foreach ( $query->posts as $sub ) : ?>
 					<tr>
@@ -298,6 +303,7 @@ function dcn_subscribers_page() {
 						<td><?php echo 'pending' === $sub->post_status ? 'Waiting for confirmation' : 'Subscribed'; ?></td>
 						<td><?php echo esc_html( get_the_date( 'M j, Y H:i', $sub ) ); ?></td>
 						<td><?php echo esc_html( get_post_meta( $sub->ID, '_dcn_sub_source', true ) ); ?></td>
+						<td><?php $kit = (string) get_post_meta( $sub->ID, '_dcn_kit', true ); echo esc_html( 'ok' === $kit ? 'Sent' : ( 'error' === $kit ? 'Not sent: ' . get_post_meta( $sub->ID, '_dcn_kit_error', true ) : '-' ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
@@ -313,7 +319,7 @@ function dcn_subscribers_page() {
 				) . '</p>';
 			}
 			?>
-			<p><?php submit_button( 'Save / delete ticked', 'secondary', 'submit', false ); ?></p>
+			<p><?php submit_button( 'Save settings / delete ticked', 'primary', 'submit', false ); ?></p>
 		</form>
 	</div>
 	<?php
