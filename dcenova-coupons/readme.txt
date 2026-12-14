@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.18.0
+Stable tag: 2.19.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.19.0 =
+* The web waits for the owner before following a Sheet change: a deleted row, or a changed MÃ COUPON / LINK REF / OFFER / GIẢM GIÁ KHÁC keeps the store page as it was until confirmed. Confirm with a line in the tab XÁC NHẬN THAY ĐỔI (date, store, what you did; checked every hour), new words in the row's CHECK cell, or the Confirm buttons on Stores > Google Sheet Sync. New rows still go on the web at once. Waiting changes are listed in the report as SHEET CHANGE WAITING.
 
 = 2.18.0 =
 * New: Kit (kit.com) connection on Stores > Subscribers. Paste a Kit v4 API key (and optionally a Kit form ID): every confirmed sign-up is sent to Kit right away, anything not sent is retried every hour, and unsubscribing on the site also unsubscribes in Kit. The key is checked on save and never shown again. No tracking code added.
