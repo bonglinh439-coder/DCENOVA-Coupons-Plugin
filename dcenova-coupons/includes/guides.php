@@ -238,6 +238,9 @@ function dcn_sc_product( $atts, $content = '' ) {
 				'limit' => 1,
 			)
 		);
+		if ( $codes && function_exists( 'dcn_code_not_typed' ) && dcn_code_not_typed( $codes[0]->ID ) ) {
+			$codes = array(); // 2.16.1: nothing to type - the store page explains how to get it
+		}
 		if ( $codes ) {
 			$code = $codes[0];
 			$html .= '<div class="dcn-product__code"><span class="dcn-product__code-label">Extra savings: ' . esc_html( get_the_title( $code ) ) . '</span>'

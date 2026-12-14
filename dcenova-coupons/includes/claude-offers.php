@@ -116,7 +116,7 @@ function dcn_claude_offer_rows( $tab_url ) {
 		foreach ( array_keys( $map ) as $f ) {
 			$row[ $f ] = isset( $col[ $f ], $cells[ $col[ $f ] ] ) ? trim( (string) $cells[ $col[ $f ] ] ) : '';
 		}
-		foreach ( array( 'test_result' => 'result', 'test_date' => 'date', 'test_example' => 'example' ) as $f => $t ) {
+		foreach ( array( 'test_result' => 'result', 'test_date' => 'date', 'test_example' => 'example', 'claim' => 'claim' ) as $f => $t ) {
 			$row[ $f ] = isset( $tcol[ $t ], $cells[ $tcol[ $t ] ] ) ? trim( (string) $cells[ $tcol[ $t ] ] ) : '';
 		}
 		if ( '' === $row['store'] || '' === $row['title'] ) {
@@ -233,7 +233,7 @@ function dcn_claude_offers_sync() {
 			$title .= ' ' . ( '' !== $code ? sprintf( '(Public Code From %s\'s Website)', $name ) : sprintf( '(On %s\'s Website)', $name ) );
 		}
 		// 2.15.7: the tab is read every hour - a row that did not change is not written again (no cache purge).
-		$hash = md5( wp_json_encode( array( $title, $desc, $type, $code, $source, $row['terms'], $row['region'], $row['expiry'], $row['checked'], $row['found'], $gone, $row['test_result'], $row['test_date'], $row['test_example'] ) ) );
+		$hash = md5( wp_json_encode( array( $title, $desc, $type, $code, $source, $row['terms'], $row['region'], $row['expiry'], $row['checked'], $row['found'], $gone, $row['test_result'], $row['test_date'], $row['test_example'], $row['claim'] ) ) );
 		if ( $found ) {
 			$id     = (int) $found[0];
 			$status = get_post_status( $id );
@@ -311,6 +311,7 @@ function dcn_claude_offers_sync() {
 		update_post_meta( $id, '_dcn_claude_hash', $hash );
 		if ( function_exists( 'dcn_test_save' ) ) {
 			dcn_test_save( $id, $row['test_result'], $row['test_date'], $row['test_example'] ); // 2.16.0: the cart-test log
+			dcn_claim_save( $id, $row['claim'] ); // 2.16.1: how the shopper gets it
 		}
 		if ( function_exists( 'dcn_event_expire_offer' ) ) {
 			dcn_event_expire_offer( $id ); // 2.15.5: an offer named after an event that is over stays expired
