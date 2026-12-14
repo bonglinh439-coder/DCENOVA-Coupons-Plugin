@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.16.2 | 14/12/2026 | Sửa lỗi: tab KIỂM ĐỊNH MÃ RIÊNG được đọc khi bấm Save & sync now và mỗi giờ (2.16.0/2.16.1 chỉ đọc 2 lần/ngày nên mã riêng chưa có nhãn / nút mới ngay). Không đổi phần đo |
 | 2.16.1 | 14/12/2026 | Nút theo cơ chế nhận ưu đãi (cột CÁCH NHẬN): chỉ mã nhập tay mới có nút lấy mã; mã tự áp qua link → "Activate Offer", qua popup/Claim → "Get Discount", hãng tự giảm → "Get Deal", kèm 1 dòng hướng dẫn. Gồm cả 2.16.0. Không đổi phần đo |
 | 2.16.0 | 14/12/2026 | Sổ kiểm định: nhãn xanh đổi thành "Cart-tested", chỉ hiện khi mã đã chạy trong giỏ thật trong 7 ngày; mã thử giỏ không áp thì ghi rõ dưới ưu đãi và không tính vào "Up to X% off"; tiêu đề trang hãng có "Promo Codes"; H1 rõ hơn cho trang Stores, Coupons, Deals; trang How We Verify Deals nói về thử giỏ. Không đổi phần đo |
 | 2.15.9 | 14/12/2026 | Sửa lỗi bài viết kẹt ở nháp: bài Claude đã duyệt (cột ĐĂNG đổi sang auto) nay tự đăng ở lần web đọc Sheet tiếp theo, ngày đăng là ngày đó. Không đổi phần đo |
