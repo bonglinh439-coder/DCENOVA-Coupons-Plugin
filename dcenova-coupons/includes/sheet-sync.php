@@ -178,6 +178,7 @@ function dcn_sheet_rows( $csv_url ) {
 		'note'           => array( 'note', 'network', 'ghi chu' ),
 		'logo_url'       => array( 'link anh logo', 'anh logo', 'link logo', 'logo url', 'store logo url' ), // 2.14.8
 		'other_discount' => array( 'giam gia khac', 'uu dai khac', 'other discount', 'other offer' ), // 2.15.8
+		'check'          => array( 'check' ), // 2.19.0: the owner's words there can confirm a change (sheet-hold.php)
 	);
 	$col = array();
 	foreach ( $map as $field => $names ) {
@@ -222,6 +223,8 @@ function dcn_sheet_rows( $csv_url ) {
 			'coupon_code'    => $code,
 			'line'           => $line,
 			'name_dirty'     => '' !== $name && $raw_name !== $name, // 2.14.7: spaces or invisible characters were removed
+			'hold_sig'       => dcn_hold_sig( $code, $link, $get( 'offer' ), $get( 'other_discount' ) ), // 2.19.0
+			'check'          => $get( 'check' ),
 		);
 		foreach ( array( 'category', 'store_website', 'region', 'expiry_date', 'description', 'logo_url' ) as $f ) {
 			if ( '' !== $get( $f ) ) {
@@ -293,6 +296,11 @@ function dcn_sheet_sync( $fetch_now = true ) {
 	foreach ( $rows as $one ) {
 		$sheet_loose[ dcn_loose_name( $one['store_name'] ) ] = true;
 	}
+	// 2.19.0: a deleted row or a changed code / link / offer waits for the owner's confirmation (sheet-hold.php).
+	$all_rows   = $rows;
+	$hold_notes = dcn_hold_notes();
+	list( $rows, $hold_keep_ids, $hold_list, $hold_now ) = dcn_hold_filter( $rows, $hold_notes );
+	$hold_store_ids = array(); // store key => store id, for the rows applied now
 	$dupes        = array();
 	$name_issues  = array(); // 2.14.7: TÊN DỰ ÁN that look wrong (reported, never changed by the web)
 	foreach ( $rows as $row ) {
@@ -397,7 +405,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			unset( $row['affiliate_link'] ); // never wipe a link that is already on the site
 		}
 		$line = $row['line'];
-		unset( $row['line'], $row['link_offer'] );
+		unset( $row['line'], $row['link_offer'], $row['hold_sig'], $row['check'] );
 		// Only a real link counts: notes such as "already has a logo" in that cell are ignored.
 		$logo_link = ( isset( $row['logo_url'] ) && preg_match( '#^https://\S+$#i', trim( $row['logo_url'] ) ) ) ? dcn_clean_url( $row['logo_url'] ) : '';
 		unset( $row['logo_url'] ); // handled here, not by the CSV importer
@@ -424,6 +432,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			$sum['new'][] = get_the_title( $r['store_id'] );
 		}
 		$sheet_stores[ $r['store_id'] ] = true;
+		$hold_store_ids[ '' !== $name_key ? $name_key : strtolower( trim( $row['store_name'] ) ) ] = (int) $r['store_id'];
 		if ( ! empty( $logo_link ) ) {
 			dcn_sheet_logo_queue( $r['store_id'], $logo_link ); // 2.14.8: LINK ẢNH LOGO
 		}
@@ -444,8 +453,19 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			}
 		}
 	}
+	// 2.19.0: stores whose change waits for the owner stay exactly as they are.
+	foreach ( $hold_keep_ids as $sid ) {
+		if ( $sid && get_post( $sid ) ) {
+			$sheet_stores[ $sid ] = true;
+			foreach ( dcn_hold_store_coupons( $sid ) as $cid ) {
+				$keep[ $cid ] = true;
+			}
+		}
+	}
+	dcn_hold_save( $all_rows, $hold_now, $hold_store_ids, $hold_list, $hold_notes );
+	$sum['waiting'] = count( $hold_list );
 	// Codes the sheet put on the site but that are no longer in it: take offline (Drafts), never delete.
-	if ( count( $keep ) >= max( 1, (int) floor( count( $rows ) * 0.5 ) ) ) { // safety: a half-empty download never wipes the site
+	if ( count( $keep ) >= max( 1, (int) floor( count( $all_rows ) * 0.5 ) ) ) { // safety: a half-empty download never wipes the site
 		$sheet_coupons = get_posts(
 			array(
 				'post_type'      => 'dcn_coupon',
@@ -470,7 +490,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 	update_option( 'dcn_sheet_name_issues', $name_issues, false );
 	// 2.14.6: store pages that are no longer in the Sheet (renamed or removed rows) are hidden; visitors of the old
 	// address go to the store's current page (same website) or to the store list. Same safety as above.
-	if ( count( $keep ) >= max( 1, (int) floor( count( $rows ) * 0.5 ) ) && count( $sheet_stores ) >= 10 ) {
+	if ( count( $keep ) >= max( 1, (int) floor( count( $all_rows ) * 0.5 ) ) && count( $sheet_stores ) >= 10 ) {
 		$sum['hidden'] = dcn_hide_orphan_stores( $sheet_stores );
 	}
 	if ( $new_ids ) {
@@ -610,6 +630,8 @@ function dcn_sheet_page() {
 			<div class="notice notice-error"><p>That is not a Google Sheets link. Copy the link from the address bar of the sheet.</p></div>
 		<?php elseif ( 'busy' === $msg ) : ?>
 			<div class="notice notice-warning"><p>A sync is already running. Wait a minute, then reload this page.</p></div>
+		<?php elseif ( 'confirmed' === $msg ) : ?>
+			<div class="notice notice-success"><p>Confirmed. The web now follows the Sheet for that change.</p></div>
 		<?php elseif ( 'saved' === $msg ) : ?>
 			<div class="notice notice-success"><p>Saved.</p></div>
 		<?php elseif ( 'synced' === $msg && $log ) : ?>
@@ -618,8 +640,9 @@ function dcn_sheet_page() {
 		<p>Your team adds brands to the Google Sheet; the site reads it <strong>twice a day</strong> by itself (or now, with the button).</p>
 		<ul style="list-style:disc;margin-left:20px">
 			<li><strong>New row</strong> &rarr; a new store and code are added; logo, banner and products are fetched from the brand's website.</li>
-			<li><strong>Changed code or link</strong> &rarr; updated on the site. A changed OFFER (e.g. 10% &rarr; 15%) becomes a new offer and the old one goes offline.</li>
-			<li><strong>Row deleted</strong> &rarr; that code is taken offline (moved to Coupons &gt; Drafts). Nothing is deleted. Stores are never removed.</li>
+			<li><strong>Changed code, link, OFFER or GIẢM GIÁ KHÁC</strong> &rarr; waits for your confirmation (list below), then updated on the site.</li>
+			<li><strong>Row deleted</strong> &rarr; waits for your confirmation, then the store leaves the web (nothing is deleted for good).</li>
+			<li><strong>Confirm</strong> by writing a line in the Sheet tab XÁC NHẬN THAY ĐỔI (date, store, what you did) - checked every hour - or with the buttons below.</li>
 			<li>Stores and codes added by hand in WordPress are never touched by the sync.</li>
 		</ul>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="var f=this;setTimeout(function(){f.querySelectorAll('[type=submit]').forEach(function(b){b.disabled=true;});},0);">
@@ -648,6 +671,7 @@ function dcn_sheet_page() {
 				<?php submit_button( 'Save & sync now', 'primary', 'dcn_sync_now', false ); ?>
 			</p>
 		</form>
+		<?php dcn_hold_admin_box(); // 2.19.0 ?>
 		<?php if ( $url && $next ) : ?>
 			<p>Next automatic sync: <?php echo esc_html( wp_date( 'M j, H:i', $next ) ); ?> (runs by itself).</p>
 		<?php endif; ?>
@@ -665,6 +689,9 @@ function dcn_sheet_page() {
 
 function dcn_sheet_summary( $l ) {
 	$t = sprintf( 'New stores: %d · New codes: %d · Updated: %d · Taken offline: %d.', $l['stores'], $l['created'], $l['updated'], $l['removed'] );
+	if ( ! empty( $l['waiting'] ) ) {
+		$t .= sprintf( ' Waiting for your confirmation: %d.', $l['waiting'] ); // 2.19.0
+	}
 	if ( ! empty( $l['new'] ) ) {
 		$t .= ' New: ' . implode( ', ', array_slice( $l['new'], 0, 15 ) ) . ( count( $l['new'] ) > 15 ? '…' : '' ) . '.';
 	}
@@ -860,6 +887,9 @@ function dcn_sheet_owner_report_rows() {
 			? 'Sheet row ' . (int) $d['line'] . ': TÊN DỰ ÁN had extra spaces or invisible characters. The web removed them and shows "' . $d['name'] . '" - please fix the cell too.'
 			: 'Sheet row ' . (int) $d['line'] . ': TÊN DỰ ÁN "' . $d['name'] . '" does not look like the store website ' . $d['site'] . ' - check the spelling (or the WEBSITE column).';
 		$rows[] = array( 'NAME CHECK', $d['name'], (string) $d['site'], $why );
+	}
+	if ( function_exists( 'dcn_hold_report_rows' ) ) {
+		$rows = array_merge( $rows, dcn_hold_report_rows() ); // 2.19.0
 	}
 	foreach ( (array) get_option( 'dcn_sheet_dupes', array() ) as $d ) {
 		$rows[] = array( 'DUPLICATE NAME', $d['name'], '', 'Sheet row ' . (int) $d['line'] . ' has the same TÊN DỰ ÁN as an earlier row but another LINK REF' . ( $d['network'] ? ' (' . $d['network'] . ')' : '' ) . '. It was skipped so it does not overwrite the other link. Rename it, e.g. "' . $d['name'] . ' ' . ( $d['network'] ? $d['network'] : 'NETWORK' ) . '".' );
