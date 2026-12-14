@@ -162,9 +162,12 @@ function dcn_test_columns( $header ) {
 function dcn_owner_tests_url() {
 	$url = (string) get_option( 'dcn_owner_tests_url', '' );
 	if ( '' === $url ) {
-		$main = (string) get_option( 'dcn_sheet_url', '' );
-		if ( preg_match( '#(https://docs\.google\.com/spreadsheets/d/[a-zA-Z0-9_-]+)#', $main, $m ) ) {
-			$url = $m[1] . '/edit#gid=' . (int) apply_filters( 'dcn_owner_tests_gid', 1016 );
+		// 2.16.3: the main sheet link, else the MÃ CLAUDE TÌM link (same spreadsheet). A published "/d/e/…" link is skipped.
+		foreach ( array( (string) get_option( 'dcn_sheet_url', '' ), (string) get_option( 'dcn_claude_offers_url', '' ) ) as $main ) {
+			if ( preg_match( '#(https://docs\.google\.com/spreadsheets/d/(?!e/)[a-zA-Z0-9_-]{20,})#', $main, $m ) ) {
+				$url = $m[1] . '/edit#gid=' . (int) apply_filters( 'dcn_owner_tests_gid', 1016 );
+				break;
+			}
 		}
 	}
 	return $url;
@@ -230,20 +233,28 @@ function dcn_owner_test_rows( $tab_url ) {
 
 /** Hourly, after the main sheet: copy the test results onto the owner's own codes. */
 function dcn_owner_tests_sync() {
-	$sum = array( 'updated' => 0, 'errors' => array() );
+	$sum = array( 'rows' => 0, 'matched' => 0, 'updated' => 0, 'errors' => array() );
 	$url = dcn_owner_tests_url();
-	if ( '' === $url || ! dcn_lock( 'owner_tests', 600 ) ) {
+	if ( '' === $url ) {
+		$sum['errors'][] = 'No link for the KIỂM ĐỊNH MÃ RIÊNG tab (main Google Sheet link missing).';
+		update_option( 'dcn_owner_tests_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
 		return $sum;
 	}
+	if ( ! dcn_lock( 'owner_tests', 600 ) ) {
+		return $sum;
+	}
+	$missing = array();
 	$rows = dcn_owner_test_rows( $url );
 	if ( is_wp_error( $rows ) ) {
 		$sum['errors'][] = $rows->get_error_message();
 	} else {
+		$sum['rows'] = count( $rows );
 		foreach ( $rows as $row ) {
 			$store_id = dcn_store_id_from( $row['store'] );
 			if ( ! $store_id ) {
 				continue; // a store not on the site: nothing to show (the main sheet already reports it)
 			}
+			$found = false;
 			$ids = get_posts(
 				array(
 					'post_type'      => 'dcn_coupon',
@@ -260,11 +271,19 @@ function dcn_owner_tests_sync() {
 				if ( 0 !== strcasecmp( trim( (string) get_post_meta( $id, '_dcn_code', true ) ), $row['code'] ) ) {
 					continue;
 				}
+				$found   = true;
+				++$sum['matched'];
 				$changed = dcn_test_save( $id, $row['result'], $row['date'], $row['example'] );
 				if ( dcn_claim_save( $id, $row['claim'] ) || $changed ) {
 					++$sum['updated'];
 				}
 			}
+			if ( ! $found && '' !== dcn_test_result_key( $row['result'] ) && 'untested' !== dcn_test_result_key( $row['result'] ) ) {
+				$missing[] = $row['store'] . ' (' . $row['code'] . ')'; // tested, but no code of the owner with that code on the site
+			}
+		}
+		if ( $missing ) {
+			$sum['errors'][] = 'KIỂM ĐỊNH MÃ RIÊNG: no matching owner code on the site for ' . implode( ', ', array_slice( $missing, 0, 5 ) ) . ( count( $missing ) > 5 ? ' …' : '' ) . '.';
 		}
 	}
 	dcn_unlock( 'owner_tests' );
