@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.19.0
+Stable tag: 2.19.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.19.1 =
+* Fix: the Sheet renamed OFFER to OFFER COUPON and added MÃ DISCOUNT + OFFER DISCOUNT (15/12). The web reads the new names again; a row whose code moved to MÃ DISCOUNT keeps its code and offer.
 
 = 2.19.0 =
 * The web waits for the owner before following a Sheet change: a deleted row, or a changed MÃ COUPON / LINK REF / OFFER / GIẢM GIÁ KHÁC keeps the store page as it was until confirmed. Confirm with a line in the tab XÁC NHẬN THAY ĐỔI (date, store, what you did; checked every hour), new words in the row's CHECK cell, or the Confirm buttons on Stores > Google Sheet Sync. New rows still go on the web at once. Waiting changes are listed in the report as SHEET CHANGE WAITING.
