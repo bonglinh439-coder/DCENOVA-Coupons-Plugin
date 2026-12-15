@@ -760,7 +760,7 @@ function dcn_note_content_change() {
 add_action(
 	'updated_post_meta',
 	function ( $meta_id, $post_id, $key ) {
-		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_expiry', '_dcn_featured', '_dcn_website', '_dcn_test_result', '_dcn_test_date', '_dcn_claim', '_dcn_test_cart', '_dcn_tips' ), true ) ) { // 2.17.0: + cart example, buying tips
+		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_expiry', '_dcn_featured', '_dcn_website', '_dcn_test_result', '_dcn_test_date', '_dcn_claim', '_dcn_test_cart', '_dcn_tips', '_dcn_local' ), true ) ) { // 2.17.0: + cart example, buying tips; 2.21.2: + text in another language
 			dcn_note_content_change();
 		}
 	},
@@ -770,7 +770,18 @@ add_action(
 add_action(
 	'added_post_meta',
 	function ( $meta_id, $post_id, $key ) {
-		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_test_result', '_dcn_test_date', '_dcn_claim', '_dcn_test_cart', '_dcn_tips' ), true ) ) { // 2.17.0: + cart example, buying tips
+		if ( in_array( $key, array( '_dcn_code', '_dcn_affiliate_url', '_dcn_test_result', '_dcn_test_date', '_dcn_claim', '_dcn_test_cart', '_dcn_tips', '_dcn_local' ), true ) ) { // 2.17.0: + cart example, buying tips; 2.21.2: + text in another language
+			dcn_note_content_change();
+		}
+	},
+	10,
+	3
+);
+// 2.21.2: buying tips or a text in another language taken off a store also empties the page cache.
+add_action(
+	'deleted_post_meta',
+	function ( $meta_ids, $post_id, $key ) {
+		if ( in_array( $key, array( '_dcn_tips', '_dcn_local' ), true ) ) {
 			dcn_note_content_change();
 		}
 	},
