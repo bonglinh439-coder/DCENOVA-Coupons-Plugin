@@ -216,13 +216,20 @@ function dcn_sheet_rows( $csv_url ) {
 		$offer = $get( 'offer' );
 		// 2.19.1: the owner added MÃ DISCOUNT + OFFER DISCOUNT (15/12) and moved some codes there. A row with no
 		// MÃ COUPON uses that code and its offer, exactly as it did when the code sat in MÃ COUPON.
-		// A row with both codes keeps MÃ COUPON (how to show the second code is still to be decided with the owner).
+		// 2.20.0: a row with BOTH codes shows both, one card each (owner, 15/12: the ads always run a coupon group and
+		// a discount group, so each code must be on the page).
 		$dcode = $get( 'discount_code' );
-		if ( '' === $code && '' !== $dcode && ! preg_match( '/^(khong|không|none|n\/a|-)/iu', $dcode ) ) {
+		if ( preg_match( '/^(khong|không|none|n\/a|-)/iu', $dcode ) ) {
+			$dcode = '';
+		}
+		$second = null; // array( code, offer ) of the MÃ DISCOUNT card when the row also has MÃ COUPON
+		if ( '' === $code && '' !== $dcode ) {
 			$code = $dcode;
 			if ( '' !== $get( 'discount_offer' ) ) {
 				$offer = $get( 'discount_offer' );
 			}
+		} elseif ( '' !== $dcode && 0 !== strcasecmp( $dcode, $code ) ) {
+			$second = array( $dcode, $get( 'discount_offer' ) );
 		}
 		$link = $get( 'affiliate_link' );
 		if ( $link && ! preg_match( '#^https?://#i', $link ) ) {
@@ -236,7 +243,7 @@ function dcn_sheet_rows( $csv_url ) {
 			'coupon_code'    => $code,
 			'line'           => $line,
 			'name_dirty'     => '' !== $name && $raw_name !== $name, // 2.14.7: spaces or invisible characters were removed
-			'hold_sig'       => dcn_hold_sig( $code, $link, $offer, $get( 'other_discount' ) ), // 2.19.0
+			'hold_sig'       => dcn_hold_sig( $code, $link, $offer, $get( 'other_discount' ), $second ), // 2.19.0
 			'check'          => $get( 'check' ),
 		);
 		foreach ( array( 'category', 'store_website', 'region', 'expiry_date', 'description', 'logo_url' ) as $f ) {
@@ -263,6 +270,34 @@ function dcn_sheet_rows( $csv_url ) {
 			}
 		}
 		$rows[] = $row;
+		// 2.20.0: the MÃ DISCOUNT card. Its own title (a different title keeps it a separate offer on the site).
+		if ( $second ) {
+			$main_title = ''; // title of this row's MÃ COUPON card
+			foreach ( $rows as $prev ) {
+				if ( $prev['store_name'] === $name && $prev['coupon_code'] === $code ) {
+					$main_title = $prev['title'];
+				}
+			}
+			$t2 = dcn_sheet_offer_title( $second[1], $name );
+			$two = array(
+				'store_name'     => $name,
+				'title'          => $t2,
+				'title_unknown'  => dcn_placeholder_title( $name ) === $t2,
+				'affiliate_link' => $link,
+				'coupon_code'    => $second[0],
+				'line'           => $line,
+				'hold_sig'       => $row['hold_sig'],
+				'check'          => $get( 'check' ),
+			);
+			if ( 0 === strcasecmp( $t2, $main_title ) || $two['title_unknown'] ) {
+				$two['title']         = $t2 . ' (Second Code)';
+				$two['title_unknown'] = false;
+			}
+			if ( '' !== $get( 'note' ) ) {
+				$two['note'] = 'Network: ' . $get( 'note' );
+			}
+			$rows[] = $two;
+		}
 	}
 	return $rows;
 }
@@ -677,7 +712,7 @@ function dcn_sheet_page() {
 				<tr><th scope="row"><label for="dcn_update_url">Plugin update link (optional)</label></th>
 					<td><input type="url" class="large-text" id="dcn_update_url" name="dcn_update_url" value="<?php echo esc_attr( (string) get_option( 'dcn_update_url', '' ) ); ?>" placeholder="https://.../dcenova-update.json">
 					<p class="description">Leave empty unless Claude gives you a link. With it, new versions of this plugin appear in <em>Plugins</em> with the normal <strong>Update now</strong> button - no zip upload.<?php $um = function_exists( 'dcn_update_manifest' ) ? dcn_update_manifest() : null; if ( $um ) { echo '<br>Latest version at the link: <strong>' . esc_html( $um['version'] ) . '</strong> (installed: ' . esc_html( DCN_VERSION ) . ').'; } ?></p></td></tr>
-				<tr><th scope="row">Columns</th><td><p class="description">Required: <code>TÊN DỰ ÁN</code> (brand name). Used: <code>LINK REF</code>, <code>MÃ COUPON</code>, <code>OFFER COUPON</code> (or <code>OFFER</code>, e.g. 10% or $15), <code>MÃ DISCOUNT</code> + <code>OFFER DISCOUNT</code> (used when MÃ COUPON is empty), <code>NETWORK</code>. Optional extra columns: <code>DANH MỤC</code> (category, several with |), <code>WEBSITE</code> (needed when LINK REF is a short link like snwbl.io / goaff.pro), <code>KHU VỰC</code> (region), <code>HẾT HẠN</code> (expiry, YYYY-MM-DD).</p></td></tr>
+				<tr><th scope="row">Columns</th><td><p class="description">Required: <code>TÊN DỰ ÁN</code> (brand name). Used: <code>LINK REF</code>, <code>MÃ COUPON</code>, <code>OFFER COUPON</code> (or <code>OFFER</code>, e.g. 10% or $15), <code>MÃ DISCOUNT</code> + <code>OFFER DISCOUNT</code> (a second code: its own card; the only card when MÃ COUPON is empty), <code>NETWORK</code>. Optional extra columns: <code>DANH MỤC</code> (category, several with |), <code>WEBSITE</code> (needed when LINK REF is a short link like snwbl.io / goaff.pro), <code>KHU VỰC</code> (region), <code>HẾT HẠN</code> (expiry, YYYY-MM-DD).</p></td></tr>
 			</table>
 			<p>
 				<?php submit_button( 'Save', 'secondary', 'dcn_save_only', false ); ?>

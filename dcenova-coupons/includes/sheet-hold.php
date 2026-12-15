@@ -107,18 +107,25 @@ function dcn_hold_new_note_keys( $notes ) {
 }
 
 /** The four values a change of which must wait. */
-function dcn_hold_sig( $code, $link, $offer, $other ) {
-	return array(
+function dcn_hold_sig( $code, $link, $offer, $other, $second = null ) {
+	$sig = array(
 		'code'  => trim( (string) $code ),
 		'link'  => function_exists( 'dcn_clean_url' ) ? dcn_clean_url( trim( (string) $link ) ) : trim( (string) $link ),
 		'offer' => trim( (string) $offer ),
 		'other' => trim( (string) $other ),
 	);
+	// 2.20.0: the MÃ DISCOUNT code of a row that also has MÃ COUPON. Only rows with two codes get these keys,
+	// so every other store keeps the signature it had (no false "waiting" after the update).
+	if ( is_array( $second ) && '' !== trim( (string) $second[0] ) ) {
+		$sig['code2']  = trim( (string) $second[0] );
+		$sig['offer2'] = trim( (string) ( $second[1] ?? '' ) );
+	}
+	return $sig;
 }
 
 /** Plain words for what changed, e.g. "MÃ COUPON: ABC → (empty)". */
 function dcn_hold_describe( $old, $new ) {
-	$names = array( 'code' => 'MÃ COUPON', 'link' => 'LINK REF', 'offer' => 'OFFER', 'other' => 'GIẢM GIÁ KHÁC' );
+	$names = array( 'code' => 'MÃ COUPON', 'link' => 'LINK REF', 'offer' => 'OFFER', 'other' => 'GIẢM GIÁ KHÁC', 'code2' => 'MÃ DISCOUNT', 'offer2' => 'OFFER DISCOUNT' );
 	$out   = array();
 	foreach ( $names as $k => $label ) {
 		$a = (string) ( $old[ $k ] ?? '' );
