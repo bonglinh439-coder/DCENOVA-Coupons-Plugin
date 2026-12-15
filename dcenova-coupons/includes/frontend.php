@@ -1128,6 +1128,8 @@ function dcn_render_store_page( $store_id, $about_html, $with_h1 ) {
 		$main .= '<div class="dcn-store-title__cta"><a class="dcn-btn dcn-btn--outline dcn-store-title__visit" href="' . esc_url( $visit ) . '" target="_blank" rel="nofollow sponsored noopener"' . $visit_attr . '>Visit ' . esc_html( $name ) . ' &rarr;</a></div>';
 	}
 	$main .= '</div>';
+	// 2.21.0: a short text in another language right under the store name (tab ĐOẠN NGÔN NGỮ KHÁC).
+	$main .= apply_filters( 'dcn_store_after_title', '', $store_id, $name );
 
 	if ( $stats['codes'] && $stats['codes'] < $stats['total'] ) {
 		$main .= '<div class="dcn-tabs" role="group" aria-label="Filter offers">'
