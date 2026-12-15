@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DCENOVA Coupons
  * Description:       Stores, coupons and deals for DCENOVA: store pages, categories, regions, copy-code buttons, tracked affiliate redirects and CSV import.
- * Version:           2.20.1
+ * Version:           2.21.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            DCENOVA
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DCN_VERSION', '2.20.1' );
+define( 'DCN_VERSION', '2.21.0' );
 define( 'DCN_FILE', __FILE__ );
 define( 'DCN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DCN_URL', plugin_dir_url( __FILE__ ) );
@@ -52,6 +52,7 @@ require_once DCN_DIR . 'includes/articles.php';
 require_once DCN_DIR . 'includes/verification.php'; // 2.16.0: cart-test log (before claude-offers)
 require_once DCN_DIR . 'includes/claude-offers.php'; // 2.14.1
 require_once DCN_DIR . 'includes/tips.php'; // 2.15.7
+require_once DCN_DIR . 'includes/local-text.php'; // 2.21.0
 require_once DCN_DIR . 'includes/cover-image.php'; // 2.14.1
 require_once DCN_DIR . 'includes/background.php';
 require_once DCN_DIR . 'includes/redirects.php';

@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.20.1
+Stable tag: 2.21.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.21.0 =
+* A store page can show a short text in another language right under the store name, from the new Sheet tab ĐOẠN NGÔN NGỮ KHÁC (TÊN DỰ ÁN, NGÔN NGỮ, TIÊU ĐỀ, NỘI DUNG, NGÀY KIỂM). First use: German for WHIPL, for German ads. The box is marked with its language (lang="de"); the rest of the page, SEO tags, sitemap and tracking are unchanged. Read with the Sheet sync; hidden after 120 days without a check.
 
 = 2.20.1 =
 * Fix: a code with a "%" in it (EZARC Tools: SOPHIAANDERSON15%) got one more "%" in its card text at every hourly sync ("Use the code%%%%%%%%%%%%% at checkout"). The text is read whole now, and a text already broken this way is repaired at the next sync. Tracking, SEO tags and sitemap unchanged.
