@@ -585,6 +585,10 @@ function dcn_auto_update_home() {
 	foreach ( get_posts( array( 'post_type' => 'dcn_coupon', 'post_status' => 'any', 'title' => 'Exclusive Discount Code', 'posts_per_page' => 200, 'fields' => 'ids' ) ) as $cid ) {
 		wp_update_post( array( 'ID' => $cid, 'post_title' => dcn_placeholder_title( get_the_title( (int) get_post_meta( $cid, '_dcn_store_id', true ) ) ) ) );
 	}
+	// 2.22.0: offers without a code that still say "Promo Code" (ULANZI and ~130 stores) get an honest title now.
+	if ( function_exists( 'dcn_no_code_offers_fix' ) ) {
+		dcn_no_code_offers_fix();
+	}
 	// New ready-made page (only created when missing - an existing page is never touched).
 	if ( get_option( 'dcn_setup_done' ) && ! get_page_by_path( 'how-we-verify-deals' ) ) {
 		dcn_setup_site_pages( array( 'how-we-verify-deals' ) );

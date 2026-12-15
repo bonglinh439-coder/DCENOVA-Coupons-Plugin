@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.21.2
+Stable tag: 2.22.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.22.0 =
+* Fix: a store with no code no longer shows an offer called "<Store> Promo Code" (129 stores, e.g. ULANZI, 15/12). A Sheet row with no MÃ COUPON and no MÃ DISCOUNT now shows "Shop <Store> Deals"; the terms line no longer says "the store checks the code". After every Sheet read, every MÃ CLAUDE TÌM read and once after the update, any live offer without a code whose title still claims a code ("Promo Code", "Coupon Code", "Discount Code") is renamed; "No Code" titles stay. The page heading "<Store> Coupons & Promo Codes" is unchanged. No change to tracking or SEO.
 
 = 2.21.2 =
 * Fix: a new or changed text in another language (tab ĐOẠN NGÔN NGỮ KHÁC) now empties the LiteSpeed page cache, like a changed code does; before, visitors kept seeing the cached store page without it (Tenko, 15/12). Buying tips or a text taken off a store empty the cache too. No change to tracking or SEO.
