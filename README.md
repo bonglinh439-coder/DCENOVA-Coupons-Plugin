@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.21.2 | 15/12/2026 | Sửa lỗi: thêm hoặc sửa đoạn tiếng nước khác giờ xoá bộ nhớ trang LiteSpeed như khi đổi mã, nên khách thấy ngay (Tenko 15/12 phải xoá tay). Không đổi phần đo, SEO |
 | 2.21.1 | 15/12/2026 | Nút "Save & sync now" đọc luôn tab MẸO MUA và ĐOẠN NGÔN NGỮ KHÁC, nên đoạn mới hiện ngay. Trang Google Sheet Sync ghi lần đọc tab ĐOẠN NGÔN NGỮ KHÁC. Không đổi trang, phần đo, SEO |
 | 2.21.0 | 15/12/2026 | Trang hãng có thể hiện thêm một đoạn ngắn bằng tiếng nước khác ngay dưới tên hãng, lấy từ tab ĐOẠN NGÔN NGỮ KHÁC trong Sheet. Dùng đầu tiên: đoạn tiếng Đức cho WHIPL (quảng cáo tiếng Đức). Không đổi phần đo, thẻ SEO, sitemap |
 | 2.20.1 | 15/12/2026 | Sửa lỗi: mã có dấu % (EZARC Tools: SOPHIAANDERSON15%) mỗi giờ bị thêm 1 dấu % vào dòng chữ trên thẻ ("Use the code%%%%%..."). Web đọc đủ mã, lần đồng bộ sau tự sửa lại chữ. Không đổi phần đo |
