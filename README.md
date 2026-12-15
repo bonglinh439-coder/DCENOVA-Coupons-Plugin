@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.20.0 | 15/12/2026 | Hãng có cả MÃ COUPON và MÃ DISCOUNT: web hiện cả 2 mã, mỗi mã một thẻ riêng (mức giảm, nhãn thử giỏ riêng). Hãng chỉ có 1 mã: không đổi. Không đổi phần đo |
 | 2.19.1 | 15/12/2026 | Sửa lỗi: Sheet đổi tên cột OFFER thành OFFER COUPON và thêm MÃ DISCOUNT + OFFER DISCOUNT – web đọc lại được, 4 hãng có mã chuyển sang MÃ DISCOUNT vẫn giữ mã và mức giảm. Không đổi phần đo |
 | 2.19.0 | 14/12/2026 | Sheet đổi (xoá dòng, xoá/đổi mã, đổi link ref, offer, giảm giá khác) thì web chờ chủ web xác nhận ở tab XÁC NHẬN THAY ĐỔI (hoặc ô CHECK, hoặc nút trên trang Google Sheet Sync) rồi mới đổi; dự án mới vẫn lên ngay. Không đổi phần đo |
 | 2.18.0 | 14/12/2026 | Nối form đăng ký email với Kit: chủ web dán khoá API ở Stores → Subscribers, người đăng ký tự sang Kit, huỷ trên web thì huỷ cả bên Kit. Không đổi phần đo |

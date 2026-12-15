@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.19.1
+Stable tag: 2.20.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.20.0 =
+* A store with both MÃ COUPON and MÃ DISCOUNT in the Sheet shows both codes, one card each with its own saving (OFFER COUPON / OFFER DISCOUNT) and its own cart-test badge. A row with only one code is unchanged. Adding or changing the second code waits for the owner's confirmation like any code change.
 
 = 2.19.1 =
 * Fix: the Sheet renamed OFFER to OFFER COUPON and added MÃ DISCOUNT + OFFER DISCOUNT (15/12). The web reads the new names again; a row whose code moved to MÃ DISCOUNT keeps its code and offer.
