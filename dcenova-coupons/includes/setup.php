@@ -589,6 +589,10 @@ function dcn_auto_update_home() {
 	if ( function_exists( 'dcn_no_code_offers_fix' ) ) {
 		dcn_no_code_offers_fix();
 	}
+	// 2.23.0: name every store page by what it has ("Promo Codes" or "Deals").
+	if ( function_exists( 'dcn_title_mode_refresh' ) ) {
+		dcn_title_mode_refresh();
+	}
 	// New ready-made page (only created when missing - an existing page is never touched).
 	if ( get_option( 'dcn_setup_done' ) && ! get_page_by_path( 'how-we-verify-deals' ) ) {
 		dcn_setup_site_pages( array( 'how-we-verify-deals' ) );

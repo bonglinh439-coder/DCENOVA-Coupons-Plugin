@@ -98,6 +98,14 @@ function dcn_test_save( $coupon_id, $result_text, $date_text, $example = '' ) {
 	if ( function_exists( 'mb_substr' ) ) {
 		$ex = mb_substr( $ex, 0, 160 );
 	}
+	// 2.23.0: count failed cart tests in a row (a new test date only), so one failed test never renames the page.
+	if ( '' !== $date && (string) get_post_meta( $coupon_id, '_dcn_test_date', true ) !== $date ) {
+		if ( dcn_test_failed( $key ) ) {
+			update_post_meta( $coupon_id, '_dcn_test_fail_run', (int) get_post_meta( $coupon_id, '_dcn_test_fail_run', true ) + 1 );
+		} elseif ( dcn_test_applied( $key ) ) {
+			delete_post_meta( $coupon_id, '_dcn_test_fail_run' );
+		}
+	}
 	$new     = array( '_dcn_test_result' => $key, '_dcn_test_date' => $date, '_dcn_test_cart' => $ex );
 	$changed = false;
 	foreach ( $new as $meta => $value ) {
