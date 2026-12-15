@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.21.0
+Stable tag: 2.21.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.21.1 =
+* "Save & sync now" also reads the tabs MẸO MUA and ĐOẠN NGÔN NGỮ KHÁC, so a new text shows at once (before: only at the next hourly run or twice-a-day sync). The Google Sheet Sync page shows when ĐOẠN NGÔN NGỮ KHÁC was last read and any error. No change to the page, tracking or SEO.
 
 = 2.21.0 =
 * A store page can show a short text in another language right under the store name, from the new Sheet tab ĐOẠN NGÔN NGỮ KHÁC (TÊN DỰ ÁN, NGÔN NGỮ, TIÊU ĐỀ, NỘI DUNG, NGÀY KIỂM). First use: German for WHIPL, for German ads. The box is marked with its language (lang="de"); the rest of the page, SEO tags, sitemap and tracking are unchanged. Read with the Sheet sync; hidden after 120 days without a check.
