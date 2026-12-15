@@ -274,6 +274,17 @@ function dcn_sheet_rows( $csv_url ) {
 				$row = $extra;
 			}
 		}
+		// 2.22.0: no code at all -> no "Promo Code" title and no "checks the code" terms (owner, 15/12: ULANZI).
+		if ( '' === $row['coupon_code'] && empty( $row['link_offer'] ) ) {
+			$fixed = dcn_no_code_fix_title( $row['title'], $name );
+			if ( $fixed !== $row['title'] || ! empty( $row['title_unknown'] ) ) {
+				$row['title']         = $fixed !== $row['title'] ? $fixed : dcn_no_code_title( $name );
+				$row['title_unknown'] = false;
+				if ( empty( $row['description'] ) ) {
+					$row['description'] = sprintf( 'Shop %s through this link to get the current offer.', sanitize_text_field( $name ) );
+				}
+			}
+		}
 		$rows[] = $row;
 		// 2.20.0: the MÃ DISCOUNT card. Its own title (a different title keeps it a separate offer on the site).
 		if ( $second ) {
@@ -451,7 +462,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			}
 			$row['checked_date'] = dcn_today(); // the day it was added, not a fake "verified today"
 			if ( empty( $row['terms'] ) ) {
-				$row['terms'] = 'Exclusions may apply - the store checks the code at checkout.';
+				$row['terms'] = '' !== $row['coupon_code'] ? 'Exclusions may apply - the store checks the code at checkout.' : dcn_no_code_terms(); // 2.22.0
 			}
 		}
 		if ( '' === $row['affiliate_link'] ) {
@@ -537,6 +548,7 @@ function dcn_sheet_sync( $fetch_now = true ) {
 			}
 		}
 	}
+	$sum['no_code_fixed'] = dcn_no_code_offers_fix(); // 2.22.0
 	update_option( 'dcn_sheet_store_ids', array_map( 'intval', array_keys( $sheet_stores ) ), false );
 	update_option( 'dcn_sheet_dupes', $dupes, false );
 	$sum['logos'] = dcn_sheet_logo_process( 5 ); // 2.14.8: a few LINK ẢNH LOGO per sync
@@ -788,6 +800,120 @@ function dcn_sheet_store_had_code( $store_id ) {
 function dcn_placeholder_title( $store ) {
 	$store = trim( wp_strip_all_tags( (string) $store ) );
 	return '' !== $store ? $store . ' Promo Code' : 'Promo Code';
+}
+
+/* ---------- 2.22.0: a store without a code never shows "Promo Code" / "Coupon Code" on an offer ---------- */
+
+/** Title of a Sheet offer that has no code and no known saving: "Shop ULANZI Deals". */
+function dcn_no_code_title( $store ) {
+	$store = trim( wp_strip_all_tags( html_entity_decode( (string) $store, ENT_QUOTES, 'UTF-8' ) ) );
+	return '' !== $store ? sprintf( 'Shop %s Deals', $store ) : 'Shop Deals';
+}
+
+/** Terms line of an offer without a code (the old default spoke of "the code"). */
+function dcn_no_code_terms() {
+	return 'Exclusions may apply - the store\'s own terms apply at checkout.';
+}
+
+/**
+ * The honest title of an offer WITHOUT a code. Returns the title unchanged when it does not claim a code.
+ * "ULANZI Promo Code" -> "Shop ULANZI Deals"; "20% Off Coupon Code" -> "20% Off";
+ * "Promo Code - exclusive discount" -> "Exclusive Discount" is not guessed: a title that is only code words
+ * (with the store name, dashes, "exclusive", "discount", "special") becomes "Shop {Store} Deals".
+ * "No Code Needed" / "- No Code" / "without a code" are honest and stay.
+ */
+function dcn_no_code_fix_title( $title, $store ) {
+	$t = trim( html_entity_decode( (string) $title, ENT_QUOTES, 'UTF-8' ) );
+	// Words that say there is NO code are fine; look only at what is left.
+	$probe = preg_replace( '/\b(no|without(?:\s+a)?|not\s+a)\s+(promo\s+|coupon\s+|discount\s+|voucher\s+)?codes?(\s+(needed|required))?\b/iu', ' ', $t );
+	if ( ! preg_match( '/\bcodes?\b/iu', $probe ) ) {
+		return $title;
+	}
+	$store_plain = trim( html_entity_decode( (string) $store, ENT_QUOTES, 'UTF-8' ) );
+	$rest        = preg_replace( '/\b(promo|coupon|discount|voucher|exclusive|special|partner|dcenova|secret)?\s*codes?\b/iu', ' ', $probe );
+	if ( '' !== $store_plain ) {
+		$rest = str_ireplace( $store_plain, ' ', $rest );
+	}
+	$rest = trim( preg_replace( '/\s+/u', ' ', preg_replace( '/[^\p{L}\p{N}%$€£¥₹\s]+/u', ' ', $rest ) ) );
+	// Nothing left but filler words -> the honest deal title.
+	if ( '' === $rest || preg_match( '/^((exclusive|special|discount|discounts|offer|offers|deal|deals|our|the|a|an|with|for|use|get|and|&)\s*)+$/iu', $rest ) ) {
+		return dcn_no_code_title( $store_plain );
+	}
+	// A real saving stays, without the code words: "20% Off Coupon Code" -> "20% Off".
+	$clean = preg_replace( '/\s*[-–—:|·]?\s*\b(?:(?:use|with|enter)\s+)?(?:(?:our|the|a|an|this|exclusive|special|partner)\s+)*(?:promo|coupon|discount|voucher)?\s*codes?\b\s*[-–—:|·]?\s*/iu', ' ', $t );
+	$clean = trim( preg_replace( '/\s{2,}/u', ' ', $clean ), " \t-–—:|·" );
+	$clean = trim( preg_replace( '/^(?:at\s+(?:the\s+)?checkout\b\s*)?(?:(?:for|to\s+get)\s+)?/iu', '', $clean ) ); // "Use Code at Checkout for 10% Off" -> "10% Off"
+	$clean = preg_replace_callback( '/^\p{Ll}/u', function ( $m ) { return mb_strtoupper( $m[0] ); }, $clean );
+	return '' !== $clean ? $clean : dcn_no_code_title( $store_plain );
+}
+
+/**
+ * 2.22.0: every live offer without a code whose title or terms still talk about a code is made honest.
+ * Runs after each Sheet read, each MÃ CLAUDE TÌM read and once after the update. Returns how many offers changed.
+ * The owner's rule (15/12): a store without a code must not show "Code" / "Promo Code" on any card or button.
+ * (The page heading "X Coupons & Promo Codes" is the site-wide SEO name and is not changed here.)
+ */
+function dcn_no_code_offers_fix() {
+	$ids = get_posts(
+		array(
+			'post_type'      => 'dcn_coupon',
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				'relation' => 'OR',
+				array( 'key' => '_dcn_code', 'compare' => 'NOT EXISTS' ),
+				array( 'key' => '_dcn_code', 'value' => '' ),
+			),
+		)
+	);
+	$changed = 0;
+	foreach ( $ids as $id ) {
+		$id = (int) $id;
+		if ( '' !== trim( (string) get_post_meta( $id, '_dcn_code', true ) ) ) {
+			continue;
+		}
+		$store_id = (int) get_post_meta( $id, '_dcn_store_id', true );
+		$store    = $store_id ? html_entity_decode( get_the_title( $store_id ), ENT_QUOTES, 'UTF-8' ) : '';
+		$title    = html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' );
+		$new      = dcn_no_code_fix_title( $title, $store );
+		if ( $new !== $title ) {
+			// The store already has a LIVE offer with the honest title: take this copy off instead of showing it twice.
+			// An old draft with that title is renamed out of the way, so the Sheet keeps finding this offer by its title.
+			$twin = function_exists( 'dcn_find_post_by_title' ) ? (int) dcn_find_post_by_title( 'dcn_coupon', $new, $store_id ) : 0;
+			if ( $twin && $twin !== $id ) {
+				if ( 'publish' === get_post_status( $twin ) ) {
+					wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+					update_post_meta( $id, '_dcn_note', 'Taken off on ' . dcn_today() . ': no code, and the store already has "' . $new . '".' );
+					++$changed;
+					continue;
+				}
+				wp_update_post( array( 'ID' => $twin, 'post_title' => $new . ' (old copy)' ) );
+			}
+			$post = array( 'ID' => $id, 'post_title' => $new );
+			$desc = trim( (string) get_post_field( 'post_content', $id ) );
+			if ( '' === $desc || preg_match( '/\b(use|enter|apply|type)\b[^.]*\bcode\b/i', $desc ) ) {
+				$post['post_content'] = sprintf( 'Shop %s through this link to get the current offer.', $store );
+			}
+			wp_update_post( $post );
+			update_post_meta( $id, '_dcn_no_code_title', $title . ' -> ' . $new . ' (' . dcn_today() . ')' );
+			++$changed;
+		}
+		$terms = trim( (string) get_post_meta( $id, '_dcn_terms', true ) );
+		if ( '' !== $terms && preg_match( '/\bchecks the code\b/i', $terms ) ) {
+			update_post_meta( $id, '_dcn_terms', dcn_no_code_terms() );
+			++$changed;
+		}
+	}
+	if ( $changed ) {
+		if ( function_exists( 'dcn_note_content_change' ) ) {
+			dcn_note_content_change();
+		}
+		dcn_bump_cache_version();
+	}
+	update_option( 'dcn_no_code_fix_last', array( 'time' => current_time( 'mysql' ), 'changed' => $changed ), false );
+	return $changed;
 }
 
 /* ---------- 2.14.6: store pages that are no longer in the Sheet ---------- */

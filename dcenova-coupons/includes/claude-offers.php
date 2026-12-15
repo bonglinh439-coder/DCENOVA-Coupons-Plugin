@@ -303,7 +303,7 @@ function dcn_claude_offers_sync() {
 		update_post_meta( $id, '_dcn_type', $type );
 		update_post_meta( $id, '_dcn_code', $code );
 		update_post_meta( $id, '_dcn_source', $source );
-		update_post_meta( $id, '_dcn_terms', sanitize_textarea_field( '' !== $row['terms'] ? $row['terms'] : 'Exclusions may apply - the store checks the code at checkout.' ) );
+		update_post_meta( $id, '_dcn_terms', sanitize_textarea_field( '' !== $row['terms'] ? $row['terms'] : ( '' !== $code ? 'Exclusions may apply - the store checks the code at checkout.' : dcn_no_code_terms() ) ) );
 		update_post_meta( $id, '_dcn_region', sanitize_text_field( $row['region'] ) );
 		update_post_meta( $id, '_dcn_expiry', dcn_parse_date( $row['expiry'] ) );
 		$checked = dcn_parse_date( '' !== $row['checked'] ? $row['checked'] : $row['found'] );
@@ -349,6 +349,7 @@ function dcn_claude_offers_sync() {
 			++$sum['off'];
 		}
 	}
+	dcn_no_code_offers_fix(); // 2.22.0: an offer without a code never says "Code"
 	dcn_unlock( 'claude_offers' );
 	update_option( 'dcn_claude_offers_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
 	if ( $sum['new'] || $sum['updated'] || $sum['off'] ) {
