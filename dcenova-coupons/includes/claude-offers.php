@@ -350,6 +350,9 @@ function dcn_claude_offers_sync() {
 		}
 	}
 	dcn_no_code_offers_fix(); // 2.22.0: an offer without a code never says "Code"
+	if ( function_exists( 'dcn_title_mode_refresh' ) ) {
+		dcn_title_mode_refresh(); // 2.23.0: cart tests decide "Promo Codes" or "Deals" in the page name
+	}
 	dcn_unlock( 'claude_offers' );
 	update_option( 'dcn_claude_offers_last', array( 'time' => current_time( 'mysql' ) ) + $sum, false );
 	if ( $sum['new'] || $sum['updated'] || $sum['off'] ) {

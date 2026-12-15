@@ -1758,7 +1758,7 @@ function dcn_document_title( $parts ) {
 	}
 	$month = gmdate( 'F Y' );
 	if ( is_singular( 'dcn_store' ) ) {
-		$parts['title'] = dcn_store_seo_title( single_post_title( '', false ), dcn_store_best_label( get_queried_object_id() ), $month );
+		$parts['title'] = dcn_store_seo_title( single_post_title( '', false ), dcn_store_best_label( get_queried_object_id() ), $month, function_exists( 'dcn_store_title_mode' ) ? dcn_store_title_mode( get_queried_object_id() ) : 'codes' );
 	} elseif ( is_tax( 'dcn_category' ) ) {
 		$parts['title'] = sprintf( '%s Coupons & Deals - %s', single_term_title( '', false ), $month );
 	}
@@ -1766,20 +1766,22 @@ function dcn_document_title( $parts ) {
 }
 
 /**
- * 2.16.0: the store page's title always says "Promo Codes" (what shoppers type: "lacemade promo code").
+ * 2.16.0: the store page's title says "Promo Codes" (what shoppers type: "lacemade promo code").
  * "Lacemade Coupons & Promo Codes: Up to 50% off - December 2026"; when that is longer than 60 characters the month
  * goes first, then "& Promo Codes" (Google cuts long titles).
+ * 2.23.0: a store with no code to type ($mode 'deals') says "Coupons & Deals" instead (owner, 15/12).
  */
-function dcn_store_seo_title( $name, $best, $month ) {
+function dcn_store_seo_title( $name, $best, $month, $mode = 'codes' ) {
 	$name = trim( (string) $name );
+	$what = 'deals' === $mode ? 'Deals' : 'Promo Codes';
 	if ( ! preg_match( '/^Up to /', (string) $best ) ) {
-		return sprintf( '%s Coupons & Promo Codes - %s', $name, $month );
+		return sprintf( '%1$s Coupons & %2$s - %3$s', $name, $what, $month );
 	}
 	$tries = array(
-		sprintf( '%1$s Coupons & Promo Codes: %2$s - %3$s', $name, $best, $month ),
-		sprintf( '%1$s Coupons & Promo Codes: %2$s', $name, $best ),
-		sprintf( '%1$s Promo Codes: %2$s - %3$s', $name, $best, $month ),
-		sprintf( '%1$s Promo Codes: %2$s', $name, $best ),
+		sprintf( '%1$s Coupons & %4$s: %2$s - %3$s', $name, $best, $month, $what ),
+		sprintf( '%1$s Coupons & %4$s: %2$s', $name, $best, $month, $what ),
+		sprintf( '%1$s %4$s: %2$s - %3$s', $name, $best, $month, $what ),
+		sprintf( '%1$s %4$s: %2$s', $name, $best, $month, $what ),
 	);
 	foreach ( $tries as $t ) {
 		if ( strlen( html_entity_decode( $t, ENT_QUOTES, 'UTF-8' ) ) <= 60 ) {

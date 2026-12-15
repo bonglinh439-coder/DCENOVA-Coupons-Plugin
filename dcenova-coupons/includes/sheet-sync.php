@@ -549,6 +549,9 @@ function dcn_sheet_sync( $fetch_now = true ) {
 		}
 	}
 	$sum['no_code_fixed'] = dcn_no_code_offers_fix(); // 2.22.0
+	if ( function_exists( 'dcn_title_mode_refresh' ) ) {
+		$sum['renamed_pages'] = dcn_title_mode_refresh(); // 2.23.0: "Promo Codes" or "Deals" in the page name
+	}
 	update_option( 'dcn_sheet_store_ids', array_map( 'intval', array_keys( $sheet_stores ) ), false );
 	update_option( 'dcn_sheet_dupes', $dupes, false );
 	$sum['logos'] = dcn_sheet_logo_process( 5 ); // 2.14.8: a few LINK ẢNH LOGO per sync
