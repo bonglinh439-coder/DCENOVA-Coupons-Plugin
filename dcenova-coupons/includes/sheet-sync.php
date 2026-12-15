@@ -35,10 +35,15 @@ function dcn_sheet_csv_url( $url ) {
 function dcn_sheet_code_changed( $coupon_id ) {
 	$cur     = trim( (string) get_post_meta( $coupon_id, '_dcn_code', true ) );
 	$content = (string) get_post_field( 'post_content', $coupon_id );
-	if ( '' === $cur || ! preg_match( '/\b[Uu]se (?:the )?code ([A-Za-z0-9_-]{3,})/', $content, $m ) || 0 === strcasecmp( $m[1], $cur ) ) {
+	// 2.20.1: read the whole word after "code" (a code may hold "%", e.g. SOPHIAANDERSON15%). Before, only letters,
+	// digits, "_" and "-" were read, so "...15%" never matched "...15" and every sync added one more "%" to the text.
+	if ( '' === $cur || ! preg_match( '/\b[Uu]se (?:the )?code (\S{3,})/u', $content, $m ) ) {
 		return;
 	}
-	$old = $m[1];
+	$old = rtrim( $m[1], '.,;:!?"\'”)' );
+	if ( '' === $old || 0 === strcasecmp( $old, $cur ) ) {
+		return;
+	}
 	wp_update_post(
 		array(
 			'ID'           => $coupon_id,

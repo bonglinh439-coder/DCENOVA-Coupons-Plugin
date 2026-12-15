@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.20.0
+Stable tag: 2.20.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.20.1 =
+* Fix: a code with a "%" in it (EZARC Tools: SOPHIAANDERSON15%) got one more "%" in its card text at every hourly sync ("Use the code%%%%%%%%%%%%% at checkout"). The text is read whole now, and a text already broken this way is repaired at the next sync. Tracking, SEO tags and sitemap unchanged.
 
 = 2.20.0 =
 * A store with both MÃ COUPON and MÃ DISCOUNT in the Sheet shows both codes, one card each with its own saving (OFFER COUPON / OFFER DISCOUNT) and its own cart-test badge. A row with only one code is unchanged. Adding or changing the second code waits for the owner's confirmation like any code change.
