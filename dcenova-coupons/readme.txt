@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.23.1
+Stable tag: 2.23.2
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,10 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.23.2 =
+* Fix: a discount on a second item only ("BOGO 80% Off", "Buy One, Get Second 20% Off") no longer gives a store's best saving in the page title, tiles, description, FAQ and summary box (GuruNanda: 80% -> 15%, Jesus Canvas: 20% -> 10%). The offer itself still shows on the page.
+* Fix: the "at a glance" box of a store page counts only offers that can be used; a code that failed its last cart test is left out (Setpower showed 12%). Order of the offers, buttons, codes, links, tracking, assets, seo.php and sitemap unchanged.
 
 = 2.23.1 =
 * Fix: on a store page the search description ("Top offer: ...") and the FAQ answer "What is the best ... offer right now?" now name the offer behind the figure in the page title. Before, the description took the newest offer (Stationery Pal, 24/12: title 30%, description 15%) and the FAQ called the first card the best while naming a bigger discount (Born Pretty: 10% and 35%). The FAQ also names our own code when another offer is bigger, and an "Up to X%" sale separately. An offer that failed its last cart test is not named; a code inside an offer's title is not printed there. Page title, order of the offers, buttons, tracking, assets, seo.php and sitemap unchanged.
