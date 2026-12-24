@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.23.2 | 24/12/2026 | Sửa lỗi: mức giảm chỉ cho món thứ hai (GuruNanda 80%, Jesus Canvas 20%) không còn được ghi thành mức giảm tốt nhất của hãng. Khung tóm tắt cột bên chỉ tính ưu đãi đang dùng được, bỏ mã thử giỏ hỏng (Setpower 12%). Thẻ ưu đãi, thứ tự, nút, mã, link, phần đo giữ nguyên |
 | 2.23.1 | 24/12/2026 | Sửa lỗi: mô tả trên Google và câu hỏi đáp "ưu đãi tốt nhất" của trang hãng ghi cùng mức giảm với tiêu đề (trước: mô tả lấy ưu đãi mới thêm nhất, hỏi đáp lấy thẻ đầu tiên). Không nêu ưu đãi thử giỏ hỏng, không in mã ra hai chỗ này. Tiêu đề, thứ tự mã, nút bấm, phần đo không đổi |
 | 2.23.0 | 15/12/2026 | Tên trang hãng theo việc trang có mã gõ được hay không: có mã riêng của chủ web hoặc mã thử giỏ đạt trong 7 ngày → "<Hãng> Coupons & Promo Codes"; còn lại → "<Hãng> Coupons & Deals". Chỉ về "Deals" khi mã hết hạn, bị gỡ hoặc thử giỏ hỏng 2 lần liền; mọi lần đổi được ghi lại. Không đổi phần đo, seo.php, sitemap |
 | 2.22.0 | 15/12/2026 | Hãng không có mã không còn thẻ "<Hãng> Promo Code" (129 hãng, vd ULANZI): dòng Sheet trống cả MÃ COUPON và MÃ DISCOUNT hiện "Shop <Hãng> Deals", điều kiện không nhắc "code"; mỗi lần đọc Sheet / MÃ CLAUDE TÌM và ngay sau khi cập nhật, thẻ nào không có mã mà tên ghi "Code" đều được sửa. Không đổi tên trang, phần đo (GTM/GA4), SEO |

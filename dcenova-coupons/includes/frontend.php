@@ -152,6 +152,14 @@ function dcn_value_from_title( $title, $type ) {
 	return array( 'DEAL', '' );
 }
 
+/**
+ * 2.23.2: is the saving only for a second item ("BOGO 80% Off", "Buy One, Get Second 20% Off")?
+ * A visitor who buys one item does not get it, so it never gives the store's best saving. The offer itself still shows.
+ */
+function dcn_second_item_offer( $title ) {
+	return (bool) preg_match( '/\bbogo\b|\bbuy\s+(?:one|1)\b.*\bget\s+(?:the\s+)?(?:one|1|second|2nd|another|next)\b|\b(?:second|2nd)\b(?!\W+(?:day|hand|gen|generation|chance)\b)/iu', (string) $title );
+}
+
 /** Percent or money value of an offer, for the "best discount" figure. */
 function dcn_offer_number( $coupon ) {
 	list( $big, $small ) = dcn_offer_value( $coupon );
@@ -760,7 +768,11 @@ function dcn_all_store_savings() {
 		if ( function_exists( 'dcn_test_failed' ) && dcn_test_failed( (string) $row->test ) ) {
 			continue;
 		}
-		$value = dcn_value_from_title( html_entity_decode( $row->title, ENT_QUOTES, 'UTF-8' ), dcn_normalise_type( (string) $row->type, (string) $row->code ) );
+		$title = html_entity_decode( $row->title, ENT_QUOTES, 'UTF-8' );
+		$value = dcn_value_from_title( $title, dcn_normalise_type( (string) $row->type, (string) $row->code ) );
+		if ( 'OFF' === $value[1] && dcn_second_item_offer( $title ) ) {
+			continue; // 2.23.2: a second-item discount is not what one item saves.
+		}
 		if ( 'OFF' === $value[1] && preg_match( '/^(\d+)%$/', $value[0], $m ) ) {
 			$map[ $id ]['pct'] = max( $map[ $id ]['pct'], (int) $m[1] );
 		} elseif ( 'OFF' === $value[1] && preg_match( '/^UP TO (\d+)%$/', $value[0], $m ) && dcn_upto_counts( (string) $row->test, (string) $row->test_date ) ) {
@@ -843,7 +855,7 @@ function dcn_store_headline_offer( $offers ) {
 		}
 		$first              = $first ? $first : $offer;
 		list( $big, $small ) = dcn_offer_value( $offer );
-		if ( 'OFF' !== $small ) {
+		if ( 'OFF' !== $small || dcn_second_item_offer( html_entity_decode( get_the_title( $offer ), ENT_QUOTES, 'UTF-8' ) ) ) {
 			continue;
 		}
 		if ( preg_match( '/^(UP TO )?(\d+)%$/', $big, $m ) ) {
@@ -1326,16 +1338,18 @@ function dcn_render_store_page( $store_id, $about_html, $with_h1 ) {
 	}
 	$side .= '</div>';
 
-	if ( $stats['total'] ) {
+	// 2.23.2: the summary box counts only offers that can be used: a code that failed its last cart test is left out.
+	$glance = dcn_store_stats( dcn_usable_offers( $active ) );
+	if ( $glance['total'] ) {
 		$rows = array(
-			array( 'Total offers', (string) $stats['total'] ),
-			array( 'Coupon codes', (string) $stats['codes'] ),
-			array( 'Deals', (string) ( $stats['total'] - $stats['codes'] ) ),
+			array( 'Total offers', (string) $glance['total'] ),
+			array( 'Coupon codes', (string) $glance['codes'] ),
+			array( 'Deals', (string) ( $glance['total'] - $glance['codes'] ) ),
 		);
-		if ( $stats['best'] ) {
-			$rows[] = array( 'Best discount', $stats['best'] );
+		if ( $glance['best'] ) {
+			$rows[] = array( 'Best discount', $glance['best'] );
 		}
-		$rows[] = array( 'Free shipping', $stats['free_shipping'] ? 'Yes' : 'No offer now' );
+		$rows[] = array( 'Free shipping', $glance['free_shipping'] ? 'Yes' : 'No offer now' );
 		$side  .= '<div class="dcn-side-card"><h2 class="dcn-side-title">' . esc_html( $name ) . ' at a glance</h2><dl class="dcn-side-stats">';
 		foreach ( $rows as $row ) {
 			$side .= '<div><dt>' . esc_html( $row[0] ) . '</dt><dd>' . esc_html( $row[1] ) . '</dd></div>';
@@ -1380,6 +1394,18 @@ function dcn_render_store_page( $store_id, $about_html, $with_h1 ) {
 	return $html;
 }
 
+/** 2.23.2: the offers whose code did not fail its last cart test. */
+function dcn_usable_offers( $offers ) {
+	return array_values(
+		array_filter(
+			$offers,
+			function ( $offer ) {
+				return ! function_exists( 'dcn_test_failed' ) || ! dcn_test_failed( (string) get_post_meta( $offer->ID, '_dcn_test_result', true ) );
+			}
+		)
+	);
+}
+
 /** Numbers for a store's active offers. */
 function dcn_store_stats( $active ) {
 	$stats = array(
@@ -1407,7 +1433,7 @@ function dcn_store_stats( $active ) {
 		if ( 'free_trial' === $type && ! $stats['trial'] ) {
 			$stats['trial'] = $coupon;
 		}
-		list( $unit, $num ) = dcn_offer_number( $coupon );
+		list( $unit, $num ) = dcn_second_item_offer( html_entity_decode( get_the_title( $coupon ), ENT_QUOTES, 'UTF-8' ) ) ? array( '', 0 ) : dcn_offer_number( $coupon );
 		if ( 'pct' === $unit && $num > $best_pct ) {
 			$best_pct = $num;
 		} elseif ( $unit && 'pct' !== $unit && $num > $best_money[1] ) {
