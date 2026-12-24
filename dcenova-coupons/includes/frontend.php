@@ -824,6 +824,83 @@ function dcn_store_best_label( $store_id ) {
 	return $n ? sprintf( _n( '%d offer', '%d offers', $n, 'dcenova-coupons' ), $n ) : '';
 }
 
+/**
+ * 2.23.1: the offer behind the figure in the store page's title, so the description and the FAQ name the same saving.
+ * Same rules as dcn_all_store_savings(): a code that failed its last cart test never counts, an "Up to X%" sale only
+ * after a clean cart test, percent before money. No figure at all: the first offer of the page that did not fail.
+ *
+ * @param WP_Post[] $offers Active offers, in the order of the page (dcn_sort_store_offers()); the first wins a tie.
+ * @return WP_Post|null
+ */
+function dcn_store_headline_offer( $offers ) {
+	$first = null;
+	$pct   = array( 0, null );
+	$money = array( 0, null );
+	foreach ( $offers as $offer ) {
+		$test = (string) get_post_meta( $offer->ID, '_dcn_test_result', true );
+		if ( function_exists( 'dcn_test_failed' ) && dcn_test_failed( $test ) ) {
+			continue;
+		}
+		$first              = $first ? $first : $offer;
+		list( $big, $small ) = dcn_offer_value( $offer );
+		if ( 'OFF' !== $small ) {
+			continue;
+		}
+		if ( preg_match( '/^(UP TO )?(\d+)%$/', $big, $m ) ) {
+			if ( '' !== $m[1] && ! dcn_upto_counts( $test, (string) get_post_meta( $offer->ID, '_dcn_test_date', true ) ) ) {
+				continue;
+			}
+			if ( (int) $m[2] > $pct[0] ) {
+				$pct = array( (int) $m[2], $offer );
+			}
+		} elseif ( preg_match( '/^[$£€](\d+)$/u', $big, $m ) && (int) $m[1] > $money[0] ) {
+			$money = array( (int) $m[1], $offer );
+		}
+	}
+	return $pct[1] ?? $money[1] ?? $first;
+}
+
+/** 2.23.1: an offer's title for a sentence: no code in it ("Use code SAVE30 for 30% Off" -> "Use the code for 30% Off"). */
+function dcn_offer_title_text( $offer ) {
+	$title = trim( html_entity_decode( get_the_title( $offer ), ENT_QUOTES, 'UTF-8' ) );
+	$code  = trim( (string) get_post_meta( $offer->ID, '_dcn_code', true ) );
+	if ( '' !== $code ) {
+		$q     = '["“”\'‘’]?' . preg_quote( $code, '/' ) . '(?![\p{L}\p{N}])["“”\'‘’]?';
+		$title = preg_replace( '/\b(?:the\s+)?code\s*[–—:\-]*\s*' . $q . '/iu', 'the code', $title );
+		$title = preg_replace( '/\b(use|enter|apply|with)\s+' . $q . '/iu', '$1 the code', $title );
+	}
+	return rtrim( $title, '. ' );
+}
+
+/** 2.23.1: the FAQ answer to "What is the best offer right now?"; '' when no offer can be named. */
+function dcn_store_best_answer( $offers ) {
+	$best = dcn_store_headline_offer( $offers );
+	if ( ! $best ) {
+		return '';
+	}
+	$answer = dcn_offer_title_text( $best ) . '.';
+	$upto   = null;
+	$own    = null;
+	foreach ( $offers as $offer ) {
+		if ( $offer->ID === $best->ID || ( function_exists( 'dcn_test_failed' ) && dcn_test_failed( (string) get_post_meta( $offer->ID, '_dcn_test_result', true ) ) ) ) {
+			continue;
+		}
+		if ( ! $own && dcn_is_partner_code( $offer->ID ) ) {
+			$own = $offer;
+		}
+		if ( ! $upto && 0 === strpos( dcn_offer_value( $offer )[0], 'UP TO ' ) ) {
+			$upto = $offer;
+		}
+	}
+	if ( $own && ! dcn_is_partner_code( $best->ID ) ) {
+		$answer .= sprintf( ' With our own DCENOVA code: %s.', dcn_offer_title_text( $own ) );
+	}
+	if ( $upto ) {
+		$answer .= sprintf( ' Also listed: %s (the saving depends on the item).', dcn_offer_title_text( $upto ) );
+	}
+	return $answer;
+}
+
 /** Is the store logo much wider than tall (e.g. a text logo)? */
 function dcn_store_logo_is_wide( $store_id ) {
 	$thumb = get_post_thumbnail_id( $store_id );
@@ -1369,10 +1446,10 @@ function dcn_store_faq( $store_id, $name, $active, $stats, $ships ) {
 			sprintf( 'How many %s coupons are available in %s?', $name, $month ),
 			sprintf( 'There are %1$d active %2$s offers right now (%3$s).', $stats['total'], $name, implode( ' and ', $parts ) ) . ( $stats['checked'] ? ' They were last updated on ' . dcn_format_date( $stats['checked'] ) . '.' : '' ),
 		);
-		$faq[] = array(
-			sprintf( 'What is the best %s offer right now?', $name ),
-			html_entity_decode( get_the_title( $active[0] ), ENT_QUOTES, 'UTF-8' ) . '.' . ( $stats['best'] ? sprintf( ' The biggest discount on this page is %s.', $stats['best'] ) : '' ),
-		);
+		$best = dcn_store_best_answer( $active ); // 2.23.1: the same saving as the page's title
+		if ( '' !== $best ) {
+			$faq[] = array( sprintf( 'What is the best %s offer right now?', $name ), $best );
+		}
 	}
 	if ( $stats['free_shipping'] ) {
 		$faq[] = array(
@@ -1801,16 +1878,21 @@ function dcn_meta_description() {
 	if ( is_singular( 'dcn_store' ) ) {
 		$store_id = get_queried_object_id();
 		$name     = get_the_title( $store_id );
-		$offers   = dcn_get_coupons(
-			array(
-				'store' => $store_id,
-				'limit' => 1,
+		// 2.23.1: the offer behind the title's figure (before: the newest offer, often another saving).
+		$top      = dcn_store_headline_offer(
+			dcn_sort_store_offers(
+				dcn_get_coupons(
+					array(
+						'store' => $store_id,
+						'limit' => 200,
+					)
+				)
 			)
 		);
 		$count    = dcn_store_offer_count( $store_id );
 		$desc     = sprintf( 'Save at %1$s with %2$d coupons & deals for %3$s.', $name, $count, $month );
-		if ( $offers ) {
-			$desc .= ' Top offer: ' . get_the_title( $offers[0] ) . '.';
+		if ( $top ) {
+			$desc .= ' Top offer: ' . dcn_offer_title_text( $top ) . '.';
 		}
 	} elseif ( is_tax( 'dcn_category' ) ) {
 		$desc = sprintf( 'The latest %1$s coupon codes, deals and free shipping offers from top global stores, updated for %2$s.', single_term_title( '', false ), $month );
