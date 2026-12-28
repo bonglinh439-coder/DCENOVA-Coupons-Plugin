@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.24.0
+Stable tag: 2.24.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.24.1 =
+* Fix: on a phone (and any low window) the code box was squeezed flat after Copy, so the code could not be read any more (2.24.0). Styles only; script, links and tracking unchanged.
 
 = 2.24.0 =
 * Get Code window: after the code is copied, "Go to <Store>" moves right under it, larger, as the next step. The shopper still clicks it; the store never opens by itself. Styles only: script, button class, text, link and tracking unchanged.
