@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.24.1 | 28/12/2026 | Sửa lỗi của 2.24.0: trên điện thoại, chép mã xong khung mã bị ép dẹp, không đọc được mã. Chỉ đổi kiểu hiển thị |
 | 2.24.0 | 28/12/2026 | Sau khi khách chép mã, nút "Go to <Hãng>" nằm ngay dưới mã và to hơn; khách vẫn tự bấm, web không tự mở web hãng. Tiêu đề trang hãng bỏ đuôi "DCENOVA", gọn trong 60 ký tự khi tên hãng cho phép. Sửa lỗi: "1 coupons & deals", ngày tiếng Việt ở 4 trang chính sách, ưu đãi có chữ "New Year Sale" bị ẩn sau dịp lễ dù vẫn còn chạy, tải lại logo bị lỗi (NIKOLATOY). Phần đo giữ nguyên |
 | 2.23.2 | 24/12/2026 | Sửa lỗi: mức giảm chỉ cho món thứ hai (GuruNanda 80%, Jesus Canvas 20%) không còn được ghi thành mức giảm tốt nhất của hãng. Khung tóm tắt cột bên chỉ tính ưu đãi đang dùng được, bỏ mã thử giỏ hỏng (Setpower 12%). Thẻ ưu đãi, thứ tự, nút, mã, link, phần đo giữ nguyên |
 | 2.23.1 | 24/12/2026 | Sửa lỗi: mô tả trên Google và câu hỏi đáp "ưu đãi tốt nhất" của trang hãng ghi cùng mức giảm với tiêu đề (trước: mô tả lấy ưu đãi mới thêm nhất, hỏi đáp lấy thẻ đầu tiên). Không nêu ưu đãi thử giỏ hỏng, không in mã ra hai chỗ này. Tiêu đề, thứ tự mã, nút bấm, phần đo không đổi |
