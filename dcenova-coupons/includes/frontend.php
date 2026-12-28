@@ -1862,6 +1862,7 @@ function dcn_document_title( $parts ) {
 	$month = gmdate( 'F Y' );
 	if ( is_singular( 'dcn_store' ) ) {
 		$parts['title'] = dcn_store_seo_title( single_post_title( '', false ), dcn_store_best_label( get_queried_object_id() ), $month, function_exists( 'dcn_store_title_mode' ) ? dcn_store_title_mode( get_queried_object_id() ) : 'codes' );
+		unset( $parts['site'], $parts['tagline'] ); // 2.24.0: " – DCENOVA" made 73 titles too long; Google shows the site name by itself
 	} elseif ( is_tax( 'dcn_category' ) ) {
 		$parts['title'] = sprintf( '%s Coupons & Deals - %s', single_term_title( '', false ), $month );
 	}
@@ -1872,26 +1873,40 @@ function dcn_document_title( $parts ) {
  * 2.16.0: the store page's title says "Promo Codes" (what shoppers type: "lacemade promo code").
  * "Lacemade Coupons & Promo Codes: Up to 50% off - December 2026"; when that is longer than 60 characters the month
  * goes first, then "& Promo Codes" (Google cuts long titles).
+ * 2.24.0: the same 60 characters for a store without a "Up to" figure (the month goes first).
  * 2.23.0: a store with no code to type ($mode 'deals') says "Coupons & Deals" instead (owner, 15/12).
  */
 function dcn_store_seo_title( $name, $best, $month, $mode = 'codes' ) {
 	$name = trim( (string) $name );
 	$what = 'deals' === $mode ? 'Deals' : 'Promo Codes';
 	if ( ! preg_match( '/^Up to /', (string) $best ) ) {
-		return sprintf( '%1$s Coupons & %2$s - %3$s', $name, $what, $month );
+		$tries = array(
+			sprintf( '%1$s Coupons & %2$s - %3$s', $name, $what, $month ),
+			sprintf( '%1$s Coupons & %2$s', $name, $what ),
+			sprintf( '%1$s %2$s', $name, $what ),
+		);
+	} else {
+		$tries = array(
+			sprintf( '%1$s Coupons & %4$s: %2$s - %3$s', $name, $best, $month, $what ),
+			sprintf( '%1$s Coupons & %4$s: %2$s', $name, $best, $month, $what ),
+			sprintf( '%1$s %4$s: %2$s - %3$s', $name, $best, $month, $what ),
+			sprintf( '%1$s %4$s: %2$s', $name, $best, $month, $what ),
+		);
 	}
-	$tries = array(
-		sprintf( '%1$s Coupons & %4$s: %2$s - %3$s', $name, $best, $month, $what ),
-		sprintf( '%1$s Coupons & %4$s: %2$s', $name, $best, $month, $what ),
-		sprintf( '%1$s %4$s: %2$s - %3$s', $name, $best, $month, $what ),
-		sprintf( '%1$s %4$s: %2$s', $name, $best, $month, $what ),
-	);
 	foreach ( $tries as $t ) {
 		if ( strlen( html_entity_decode( $t, ENT_QUOTES, 'UTF-8' ) ) <= 60 ) {
 			return $t;
 		}
 	}
 	return end( $tries );
+}
+
+/** 2.24.0: "3 coupons & deals"; a single offer is "1 coupon" or "1 deal" (119 pages said "1 coupons & deals"). */
+function dcn_store_count_text( $count, $has_code ) {
+	if ( 1 === (int) $count ) {
+		return $has_code ? '1 coupon' : '1 deal';
+	}
+	return sprintf( '%d coupons & deals', $count );
 }
 
 add_action( 'wp_head', 'dcn_meta_description', 1 );
@@ -1905,18 +1920,18 @@ function dcn_meta_description() {
 		$store_id = get_queried_object_id();
 		$name     = get_the_title( $store_id );
 		// 2.23.1: the offer behind the title's figure (before: the newest offer, often another saving).
-		$top      = dcn_store_headline_offer(
-			dcn_sort_store_offers(
-				dcn_get_coupons(
-					array(
-						'store' => $store_id,
-						'limit' => 200,
-					)
-				)
+		$offers   = dcn_get_coupons(
+			array(
+				'store' => $store_id,
+				'limit' => 200,
 			)
 		);
+		$top      = dcn_store_headline_offer( dcn_sort_store_offers( $offers ) );
 		$count    = dcn_store_offer_count( $store_id );
-		$desc     = sprintf( 'Save at %1$s with %2$d coupons & deals for %3$s.', $name, $count, $month );
+		$has_code = $offers && '' !== trim( (string) get_post_meta( $offers[0]->ID, '_dcn_code', true ) );
+		$desc     = $count
+			? sprintf( 'Save at %1$s with %2$s for %3$s.', $name, dcn_store_count_text( $count, $has_code ), $month )
+			: sprintf( 'Coupons and deals for %1$s, updated for %2$s.', $name, $month );
 		if ( $top ) {
 			$desc .= ' Top offer: ' . dcn_offer_title_text( $top ) . '.';
 		}

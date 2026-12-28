@@ -1418,6 +1418,13 @@ function dcn_sheet_logo_hourly() {
 		}
 		update_option( 'dcn_2157_logo_retry', 1, false );
 	}
+	// 2.24.0, once: the same for links refused because the store sent an AVIF image.
+	if ( ! get_option( 'dcn_2240_logo_retry' ) ) {
+		foreach ( get_posts( array( 'post_type' => 'dcn_store', 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 500, 'fields' => 'ids', 'meta_key' => '_dcn_sheet_logo_failed', 'meta_compare' => 'EXISTS' ) ) as $id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+			update_post_meta( $id, '_dcn_sheet_logo_failed_on', '2000-01-01' );
+		}
+		update_option( 'dcn_2240_logo_retry', 1, false );
+	}
 	$rows = dcn_sheet_rows( $csv );
 	if ( ! is_wp_error( $rows ) ) {
 		foreach ( $rows as $row ) {

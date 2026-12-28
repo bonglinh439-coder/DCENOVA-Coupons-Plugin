@@ -848,7 +848,9 @@ function dcn_download_url( $url, $timeout = 15 ) {
 		$args['headers']    = array_merge(
 			(array) ( $args['headers'] ?? array() ),
 			array(
-				'Accept'          => 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+				// 2.24.0: no "image/avif" here. An image store (Shopify) answers with the first type it reads in this list,
+				// and an AVIF logo cannot be used by the site (NIKOLATOY kept its letter instead of its logo).
+				'Accept'          => 'image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.5',
 				'Accept-Language' => 'en-US,en;q=0.9',
 				'Referer'         => $host ? 'https://' . preg_replace( '/^(cdn|cdnimg|img|images|static|assets)\./', '', $host ) . '/' : '',
 			)
