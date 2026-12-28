@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DCENOVA Coupons
  * Description:       Stores, coupons and deals for DCENOVA: store pages, categories, regions, copy-code buttons, tracked affiliate redirects and CSV import.
- * Version:           2.24.1
+ * Version:           2.24.2
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            DCENOVA
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DCN_VERSION', '2.24.1' );
+define( 'DCN_VERSION', '2.24.2' );
 define( 'DCN_FILE', __FILE__ );
 define( 'DCN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DCN_URL', plugin_dir_url( __FILE__ ) );
@@ -62,6 +62,7 @@ require_once DCN_DIR . 'includes/category-page.php';
 require_once DCN_DIR . 'includes/event-expiry.php'; // 2.15.5
 require_once DCN_DIR . 'includes/social.php'; // 2.15.5
 require_once DCN_DIR . 'includes/go-button.php'; // 2.24.0
+require_once DCN_DIR . 'includes/cookie-bar.php'; // 2.24.2
 
 /**
  * Activation: register content types, create the 8 categories and the
