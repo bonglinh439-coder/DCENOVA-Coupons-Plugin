@@ -36,7 +36,7 @@ On activation the blog category base is moved to /blog-category/ so store catego
 * Fix: the search description of a store with one offer says "1 coupon" or "1 deal", not "1 coupons & deals" (119 pages).
 * Fix: the "Last updated" line of the legal pages is in English (was "Tháng 11 16, 2026"). Same date.
 * Fix: an offer from MÃ CLAUDE TÌM that names an event ("New Year Sale", "Christmas") is no longer moved to expired when it was checked in the last 3 days or has a later HẾT HẠN of its own.
-* Fix: a logo link whose image store answers with AVIF (NIKOLATOY) is now asked for WebP/PNG/JPG; failed logo links are tried again once.
+* Logos: an image store that can answer with AVIF, which the plugin does not take, is now asked for WebP/PNG/JPG (likely cause of the missing NIKOLATOY logo); failed logo links are tried again once.
 * assets/, tracking.php and seo.php unchanged.
 
 = 2.23.2 =
