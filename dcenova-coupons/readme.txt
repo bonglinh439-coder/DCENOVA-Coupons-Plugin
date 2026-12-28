@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.24.1
+Stable tag: 2.24.2
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,9 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.24.2 =
+* Phones: the cookie bar (WPConsent) is lower, about a quarter of the screen instead of more than half, so it no longer covers "Go to <Store>" after Copy. Smaller text, the three buttons side by side. Styles only: its text, its buttons, what they do and how the choice is stored are unchanged; so are the script, links and tracking.
 
 = 2.24.1 =
 * Fix: on a phone (and any low window) the code box was squeezed flat after Copy, so the code could not be read any more (2.24.0). Styles only; script, links and tracking unchanged.
