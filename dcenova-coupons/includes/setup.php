@@ -411,7 +411,7 @@ function dcn_setup_site_pages( $slugs, $refresh = false ) {
 				'{{partners_email}}' => esc_html( dcn_partners_email() ),
 				'{{privacy_email}}'  => esc_html( dcn_privacy_email() ),
 				'{{business}}'       => esc_html( dcn_business_name() ),
-				'{{date}}'  => esc_html( wp_date( 'F j, Y' ) ),
+				'{{date}}'  => esc_html( gmdate( 'F j, Y', time() + (int) ( (float) get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ) ) ),
 			)
 		);
 		$content = preg_replace_callback(
@@ -629,4 +629,46 @@ function dcn_auto_update_home() {
 function dcn_verify_page_url() {
 	$page = get_page_by_path( 'how-we-verify-deals' );
 	return $page && 'publish' === $page->post_status ? get_permalink( $page ) : '';
+}
+
+/**
+ * 2.24.0, once: the ready-made legal pages were created while the admin screens were in Vietnamese, so their text says
+ * "Last updated: Tháng 11 16, 2026". Rewritten in English, same date. Only that line changes; the page's own "modified"
+ * date stays, because the policy itself did not change.
+ */
+add_action( 'init', 'dcn_fix_page_dates', 30 );
+function dcn_fix_page_dates() {
+	if ( get_option( 'dcn_2240_page_dates' ) ) {
+		return;
+	}
+	update_option( 'dcn_2240_page_dates', 1, true );
+	global $wpdb;
+	$fixed = 0;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$rows = $wpdb->get_results( "SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = 'page' AND post_content LIKE '%Last updated: Th%'" );
+	foreach ( $rows as $row ) {
+		$new = dcn_english_page_date( $row->post_content );
+		if ( $new !== $row->post_content ) {
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $new ), array( 'ID' => (int) $row->ID ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			clean_post_cache( (int) $row->ID );
+			++$fixed;
+		}
+	}
+	if ( $fixed && function_exists( 'dcn_note_content_change' ) ) {
+		dcn_note_content_change(); // fresh pages for visitors
+	}
+}
+
+/** "Last updated: Tháng 11 16, 2026" -> "Last updated: November 16, 2026" (nothing else in the text is touched). */
+function dcn_english_page_date( $text ) {
+	return (string) preg_replace_callback(
+		'/(Last updated: )Tháng (\d{1,2}) (\d{1,2}), (\d{4})/u',
+		function ( $m ) {
+			if ( ! checkdate( (int) $m[2], (int) $m[3], (int) $m[4] ) ) {
+				return $m[0];
+			}
+			return $m[1] . gmdate( 'F j, Y', gmmktime( 0, 0, 0, (int) $m[2], (int) $m[3], (int) $m[4] ) );
+		},
+		(string) $text
+	);
 }

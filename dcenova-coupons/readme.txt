@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.23.2
+Stable tag: 2.24.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,15 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.24.0 =
+* Get Code window: after the code is copied, "Go to <Store>" moves right under it, larger, as the next step. The shopper still clicks it; the store never opens by itself. Styles only: script, button class, text, link and tracking unchanged.
+* Store page titles no longer end in " - DCENOVA" and stay within 60 characters where the name allows it (73 were longer).
+* Fix: the search description of a store with one offer says "1 coupon" or "1 deal", not "1 coupons & deals" (119 pages).
+* Fix: the "Last updated" line of the legal pages is in English (was "Tháng 11 16, 2026"). Same date.
+* Fix: an offer from MÃ CLAUDE TÌM that names an event ("New Year Sale", "Christmas") is no longer moved to expired when it was checked in the last 3 days or has a later HẾT HẠN of its own.
+* Fix: a logo link whose image store answers with AVIF (NIKOLATOY) is now asked for WebP/PNG/JPG; failed logo links are tried again once.
+* assets/, tracking.php and seo.php unchanged.
 
 = 2.23.2 =
 * Fix: a discount on a second item only ("BOGO 80% Off", "Buy One, Get Second 20% Off") no longer gives a store's best saving in the page title, tiles, description, FAQ and summary box (GuruNanda: 80% -> 15%, Jesus Canvas: 20% -> 10%). The offer itself still shows on the page.
