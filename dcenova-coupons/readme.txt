@@ -31,7 +31,10 @@ On activation the blog category base is moved to /blog-category/ so store catego
 == Changelog ==
 
 = 2.24.3 =
-* The line under an offer of our own says "Partner code" / "Partner offer" instead of "Official partner code" / "Official partner offer", so nobody takes DCENOVA for the brand itself. One line of text in includes/tracking.php; measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
+* Store pages say under the store name: "DCENOVA is an independent coupon site, not the official <Store> store. We may earn a commission when you buy through our links." (includes/store-notice.php). It takes the place of the commission line under the offers there; the footer keeps its own.
+* The line under an offer of our own says "Coupon code" / "Offer" instead of "Official partner code" / "Official partner offer" (one line of text in includes/tracking.php).
+* "Share a code" form: "We check codes regularly, but some may expire or not apply to every item." instead of "We test every code before it goes live."
+* Measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
 
 = 2.24.2 =
 * Phones: the cookie bar (WPConsent) is lower, about a quarter of the screen instead of more than half, so it no longer covers "Go to <Store>" after Copy. Smaller text, the three buttons side by side. Styles only: its text, its buttons, what they do and how the choice is stored are unchanged; so are the script, links and tracking.
