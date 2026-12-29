@@ -135,8 +135,10 @@ function dcn_value_from_title( $title, $type ) {
 	if ( preg_match( '/(\d{1,3})\s?%\s*(off|discount)?/i', $title, $m ) ) {
 		return array( $m[1] . '%', 'OFF' );
 	}
-	if ( preg_match( '/([$£€])\s?(\d{1,4})(?:\.\d{2})?\s*off/i', $title, $m ) ) {
-		return array( $m[1] . $m[2], 'OFF' );
+	// 2.25.1: "C$15", "CA$15" and "A$15" keep their country letter, so Canadian or Australian dollars are not read as US dollars.
+	if ( preg_match( '/(?:(?<![a-z])(ca|c|au|a|us)(?=\$))?([$£€])\s?(\d{1,4})(?:\.\d{2})?\s*off/iu', $title, $m ) ) {
+		$letter = 'US' === strtoupper( $m[1] ) ? '' : strtoupper( substr( $m[1], 0, 1 ) );
+		return array( $letter . $m[2] . $m[3], 'OFF' );
 	}
 	if ( 'free_shipping' === $type || preg_match( '/free (shipping|delivery)/i', $title ) ) {
 		return array( 'FREE', 'SHIPPING' );
@@ -167,7 +169,7 @@ function dcn_offer_number( $coupon ) {
 	if ( 'OFF' === $small && preg_match( '/^(\d+)%$/', $big, $m ) ) {
 		return array( 'pct', (int) $m[1] );
 	}
-	if ( 'OFF' === $small && preg_match( '/^([$£€])(\d+)$/u', $big, $m ) ) {
+	if ( 'OFF' === $small && preg_match( '/^([CA]?\$|£|€)(\d+)$/u', $big, $m ) ) {
 		return array( $m[1], (int) $m[2] );
 	}
 	return array( '', 0 );
@@ -779,7 +781,7 @@ function dcn_all_store_savings() {
 		} elseif ( 'OFF' === $value[1] && preg_match( '/^UP TO (\d+)%$/', $value[0], $m ) && dcn_upto_counts( (string) $row->test, (string) $row->test_date ) ) {
 			// 2.16.4: an "Up to X%" sale counts for the store's best saving only after a clean cart test (✅) in the last 7 days.
 			$map[ $id ]['pct'] = max( $map[ $id ]['pct'], (int) $m[1] );
-		} elseif ( 'OFF' === $value[1] && preg_match( '/^([$£€])(\d+)$/u', $value[0], $m ) && (int) $m[2] > $map[ $id ]['money'][1] ) {
+		} elseif ( 'OFF' === $value[1] && preg_match( '/^([CA]?\$|£|€)(\d+)$/u', $value[0], $m ) && (int) $m[2] > $map[ $id ]['money'][1] ) {
 			$map[ $id ]['money'] = array( $m[1], (int) $m[2] );
 		} elseif ( 'FREE' === $value[0] && 'SHIPPING' === $value[1] ) {
 			$map[ $id ]['ship'] = true;
@@ -866,7 +868,7 @@ function dcn_store_headline_offer( $offers ) {
 			if ( (int) $m[2] > $pct[0] ) {
 				$pct = array( (int) $m[2], $offer );
 			}
-		} elseif ( preg_match( '/^[$£€](\d+)$/u', $big, $m ) && (int) $m[1] > $money[0] ) {
+		} elseif ( preg_match( '/^(?:[CA]?\$|£|€)(\d+)$/u', $big, $m ) && (int) $m[1] > $money[0] ) {
 			$money = array( (int) $m[1], $offer );
 		}
 	}
