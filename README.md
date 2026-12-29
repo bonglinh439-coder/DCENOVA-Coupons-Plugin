@@ -24,7 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
-| 2.24.3 | 29/12/2026 | Đầu trang hãng ghi rõ DCENOVA là web mã giảm giá độc lập, không phải cửa hàng của hãng, và có thể nhận hoa hồng. "Official partner code / offer" thành "Coupon code / Offer". Bỏ câu "We test every code". Phần đo giữ nguyên |
+| 2.24.3 | 29/12/2026 | Đầu trang hãng ghi rõ DCENOVA là web mã giảm giá độc lập, không phải cửa hàng của hãng, và có thể nhận hoa hồng. "Official partner code / offer" thành "Coupon code / Offer". Bỏ câu "We test every code". Chân trang chỉ ghi DCENOVA. "Sea-Gull Watch Official" hiện là "Sea-Gull Watch" (link và tên trong Sheet giữ nguyên). Phần đo giữ nguyên |
 | 2.24.2 | 28/12/2026 | Trên điện thoại, bảng xin phép cookie thấp lại (khoảng 1/4 màn hình, trước hơn nửa), không còn che nút sang hãng. Chỉ đổi kiểu hiển thị; câu chữ, nút chọn, cách ghi lựa chọn và phần đo giữ nguyên |
 | 2.24.1 | 28/12/2026 | Sửa lỗi của 2.24.0: trên điện thoại, chép mã xong khung mã bị ép dẹp, không đọc được mã. Chỉ đổi kiểu hiển thị |
 | 2.24.0 | 28/12/2026 | Sau khi khách chép mã, nút "Go to <Hãng>" nằm ngay dưới mã và to hơn; khách vẫn tự bấm, web không tự mở web hãng. Tiêu đề trang hãng bỏ đuôi "DCENOVA", gọn trong 60 ký tự khi tên hãng cho phép. Sửa lỗi: "1 coupons & deals", ngày tiếng Việt ở 4 trang chính sách, ưu đãi có chữ "New Year Sale" bị ẩn sau dịp lễ dù vẫn còn chạy, tải lại logo bị lỗi (NIKOLATOY). Phần đo giữ nguyên |
