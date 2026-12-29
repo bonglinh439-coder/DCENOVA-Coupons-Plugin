@@ -379,7 +379,7 @@ function dcn_origin_label( $coupon_id ) {
 	}
 	switch ( $origin ) {
 		case 'partner':
-			return ( 'code' === dcn_coupon_type( $coupon_id ) ? 'Official partner code' : 'Official partner offer' ) . ' · added ' . $when;
+			return ( 'code' === dcn_coupon_type( $coupon_id ) ? 'Partner code' : 'Partner offer' ) . ' · added ' . $when;
 		case 'claude':
 			$store = (int) get_post_meta( $coupon_id, '_dcn_store_id', true );
 			$name  = $store ? html_entity_decode( get_the_title( $store ), ENT_QUOTES, 'UTF-8' ) : 'the store';
