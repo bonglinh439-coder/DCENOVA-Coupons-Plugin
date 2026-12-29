@@ -198,7 +198,7 @@ function dcn_store_submit_form( $html, $store_id, $name ) {
 		. '<label class="dcn-field"><span>Expiry date (optional)</span><input type="date" name="expiry"></label></div>'
 		. '<label class="dcn-hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>'
 		. '<button type="submit" class="dcn-btn">Send code</button><p class="dcn-form-msg" role="status"></p>'
-		. '<p class="dcn-muted dcn-small">We test every code before it goes live.</p></form></details>';
+		. '<p class="dcn-muted dcn-small">We check codes regularly, but some may expire or not apply to every item.</p></form></details>';
 }
 
 /* ---------- REST endpoints for both forms ---------- */

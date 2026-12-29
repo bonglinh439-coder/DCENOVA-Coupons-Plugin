@@ -139,7 +139,7 @@ function dcn_handle_subscribe( WP_REST_Request $request ) {
 		wp_mail(
 			$email,
 			'Please confirm your subscription to ' . get_bloginfo( 'name' ),
-			"Hi!\n\nPlease confirm that you want to get the best coupons and deals from " . get_bloginfo( 'name' ) . ":\n\n" . $link . "\n\nIf you did not sign up, just ignore this email.\n\n" . get_bloginfo( 'name' ) . ' (run by ' . dcn_business_name() . ')'
+			"Hi!\n\nPlease confirm that you want to get the best coupons and deals from " . get_bloginfo( 'name' ) . ":\n\n" . $link . "\n\nIf you did not sign up, just ignore this email.\n\n" . get_bloginfo( 'name' )
 		);
 		return array(
 			'ok'      => true,

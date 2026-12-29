@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.24.2
+Stable tag: 2.24.3
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,14 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.24.3 =
+* Store pages say under the store name: "DCENOVA is an independent coupon site, not the official <Store> store. We may earn a commission when you buy through our links." (includes/store-notice.php). It takes the place of the commission line under the offers there; the footer keeps its own.
+* The line under an offer of our own says "Coupon code" / "Offer" instead of "Official partner code" / "Official partner offer" (one line of text in includes/tracking.php).
+* "Share a code" form: "We check codes regularly, but some may expire or not apply to every item." instead of "We test every code before it goes live."
+* "Sea-Gull Watch Official" is shown as "Sea-Gull Watch" (includes/shown-name.php). Only the finished page: database, Sheet name, address, links and measuring data keep the old name.
+* Footer and confirmation email: "DCENOVA" only, without "(run by ...)". The Partners page loses "DCENOVA is run by DCE." (once).
+* Measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
 
 = 2.24.2 =
 * Phones: the cookie bar (WPConsent) is lower, about a quarter of the screen instead of more than half, so it no longer covers "Go to <Store>" after Copy. Smaller text, the three buttons side by side. Styles only: its text, its buttons, what they do and how the choice is stored are unchanged; so are the script, links and tracking.
