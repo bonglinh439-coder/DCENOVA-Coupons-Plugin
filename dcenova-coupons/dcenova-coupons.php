@@ -64,6 +64,7 @@ require_once DCN_DIR . 'includes/social.php'; // 2.15.5
 require_once DCN_DIR . 'includes/go-button.php'; // 2.24.0
 require_once DCN_DIR . 'includes/cookie-bar.php'; // 2.24.2
 require_once DCN_DIR . 'includes/store-notice.php'; // 2.24.3
+require_once DCN_DIR . 'includes/shown-name.php'; // 2.24.3
 
 /**
  * Activation: register content types, create the 8 categories and the

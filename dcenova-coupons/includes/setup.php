@@ -405,6 +405,7 @@ function dcn_setup_site_pages( $slugs, $refresh = false ) {
 		$content = strtr(
 			(string) file_get_contents( $file ), // phpcs:ignore WordPress.WP.AlternativeFunctions
 			array(
+				' {{site}} is run by {{business}}.' => '', // 2.24.3: the site goes by its own name only
 				'{{site}}'  => esc_html( get_bloginfo( 'name' ) ),
 				'{{url}}'   => esc_html( wp_parse_url( home_url(), PHP_URL_HOST ) ),
 				'{{email}}'          => esc_html( dcn_contact_email() ),
@@ -554,7 +555,7 @@ function dcn_sc_footer() {
 		}
 		$html .= '<nav class="dcn-footer__col" aria-label="Popular stores"><h2>Popular Stores</h2><ul>' . $items . '</ul></nav>';
 	}
-	$html .= '</div><p class="dcn-footer__copy">&copy; ' . esc_html( gmdate( 'Y' ) ) . ' ' . esc_html( get_bloginfo( 'name' ) ) . ' (run by ' . esc_html( dcn_business_name() ) . '). All rights reserved. &middot; <a href="mailto:' . esc_attr( dcn_contact_email() ) . '">' . esc_html( dcn_contact_email() ) . '</a></p></div>';
+	$html .= '</div><p class="dcn-footer__copy">&copy; ' . esc_html( gmdate( 'Y' ) ) . ' ' . esc_html( get_bloginfo( 'name' ) ) . '. All rights reserved. &middot; <a href="mailto:' . esc_attr( dcn_contact_email() ) . '">' . esc_html( dcn_contact_email() ) . '</a></p></div>';
 	return $html;
 }
 
@@ -671,4 +672,30 @@ function dcn_english_page_date( $text ) {
 		},
 		(string) $text
 	);
+}
+
+/**
+ * 2.24.3, once: the Partners page still said "DCENOVA is run by DCE." while every other page says DCENOVA. That sentence
+ * goes (owner, 29/12: the site goes by the name DCENOVA). Nothing else in the page changes.
+ */
+add_action( 'init', 'dcn_fix_run_by', 31 );
+function dcn_fix_run_by() {
+	if ( get_option( 'dcn_2243_run_by' ) ) {
+		return;
+	}
+	update_option( 'dcn_2243_run_by', 1, true );
+	$page = get_page_by_path( 'partners' );
+	if ( ! $page ) {
+		return;
+	}
+	$new = str_replace( ' DCENOVA is run by DCE.', '', $page->post_content );
+	if ( $new === $page->post_content ) {
+		return;
+	}
+	global $wpdb;
+	$wpdb->update( $wpdb->posts, array( 'post_content' => $new ), array( 'ID' => (int) $page->ID ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	clean_post_cache( (int) $page->ID );
+	if ( function_exists( 'dcn_note_content_change' ) ) {
+		dcn_note_content_change(); // fresh pages for visitors
+	}
 }

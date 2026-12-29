@@ -34,6 +34,8 @@ On activation the blog category base is moved to /blog-category/ so store catego
 * Store pages say under the store name: "DCENOVA is an independent coupon site, not the official <Store> store. We may earn a commission when you buy through our links." (includes/store-notice.php). It takes the place of the commission line under the offers there; the footer keeps its own.
 * The line under an offer of our own says "Coupon code" / "Offer" instead of "Official partner code" / "Official partner offer" (one line of text in includes/tracking.php).
 * "Share a code" form: "We check codes regularly, but some may expire or not apply to every item." instead of "We test every code before it goes live."
+* "Sea-Gull Watch Official" is shown as "Sea-Gull Watch" (includes/shown-name.php). Only the finished page: database, Sheet name, address, links and measuring data keep the old name.
+* Footer and confirmation email: "DCENOVA" only, without "(run by ...)". The Partners page loses "DCENOVA is run by DCE." (once).
 * Measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
 
 = 2.24.2 =
