@@ -272,6 +272,7 @@ function dcn_store_products_html( $store_id, $limit = 4, $with_store = false ) {
 	$out   = '';
 	foreach ( $items as $it ) {
 		$img = wp_get_attachment_image( (int) $it['image'], 'medium', false, array( 'loading' => 'lazy', 'alt' => $it['title'] ) );
+		$img = dcn_light_img( $img, (int) $it['image'], true ); // 2.25.0
 		if ( ! $img ) {
 			continue;
 		}

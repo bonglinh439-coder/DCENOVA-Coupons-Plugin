@@ -35,7 +35,7 @@ function dcn_enqueue_assets() {
 
 /* ---------- Building blocks ---------- */
 
-function dcn_store_logo_html( $store_id, $size = 'medium' ) {
+function dcn_store_logo_html( $store_id, $size = 'medium', $light = true ) {
 	if ( $store_id && has_post_thumbnail( $store_id ) ) {
 		$GLOBALS['dcn_own_thumbnail'] = true;
 		// Never blow a small logo up more than ~1.4x its real size (it would look blurry).
@@ -51,12 +51,13 @@ function dcn_store_logo_html( $store_id, $size = 'medium' ) {
 		}
 		$img                          = get_the_post_thumbnail( $store_id, $size, $attrs );
 		$GLOBALS['dcn_own_thumbnail'] = false;
-		return $img;
+		// 2.25.0: a light copy, except for a cropped size or the large logo on a store page.
+		return $light && 'medium' === $size ? dcn_light_img( $img, get_post_thumbnail_id( $store_id ) ) : $img;
 	}
 	// 2.11.1: no logo - show a photo from the store's own website instead of a letter.
 	$photo = $store_id ? dcn_store_photo_id( $store_id ) : 0;
 	if ( $photo ) {
-		return wp_get_attachment_image( $photo, 'medium', false, array( 'alt' => get_the_title( $store_id ), 'loading' => 'lazy' ) );
+		return dcn_light_img( wp_get_attachment_image( $photo, 'medium', false, array( 'alt' => get_the_title( $store_id ), 'loading' => 'lazy' ) ), $photo, true );
 	}
 	$post    = $store_id ? get_post( $store_id ) : null;
 	$name    = $post ? trim( preg_replace( '/^[^\p{L}\p{N}]+/u', '', $post->post_title ) ) : '';
@@ -1301,7 +1302,7 @@ function dcn_render_store_page( $store_id, $about_html, $with_h1 ) {
 	/* ---- Sidebar ---- */
 	$side  = '<aside class="dcn-store-side">';
 	$side .= '<div class="dcn-side-card dcn-side-card--store">';
-	$side .= '<div' . dcn_logo_box_attrs( $store_id, 'dcn-side-logo' ) . '>' . dcn_store_logo_html( $store_id, 'medium' ) . '</div>';
+	$side .= '<div' . dcn_logo_box_attrs( $store_id, 'dcn-side-logo' ) . '>' . dcn_store_logo_html( $store_id, 'medium', false ) . '</div>';
 	$side .= $visit_btn;
 	$facts = array();
 	if ( $ships ) {

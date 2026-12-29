@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.24.3
+Stable tag: 2.25.0
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,14 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.25.0 =
+* Faster first screen on phones, nothing looks different (includes/speed.php).
+* The cookie bar's stylesheet is asked for at once instead of after its script. Text, buttons and consent choices are WPConsent's and unchanged.
+* The theme font (Manrope) comes as a 24 KB file with the letters the site uses (fonts/manrope-latin.woff2) instead of 54 KB; the full file is only fetched for other letters.
+* Store logos and product pictures are shown as light WebP copies, made in the background. Originals are kept; a copy that is not smaller is not used.
+* Fix: a wide logo (Hume Health) in the homepage banner tiles was cut to its middle letters.
+* Measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
 
 = 2.24.3 =
 * Store pages say under the store name: "DCENOVA is an independent coupon site, not the official <Store> store. We may earn a commission when you buy through our links." (includes/store-notice.php). It takes the place of the commission line under the offers there; the footer keeps its own.
