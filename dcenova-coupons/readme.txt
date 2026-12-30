@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.25.0
+Stable tag: 2.25.1
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,11 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.25.1 =
+* Fix: the big figure on an offer card (and "Up to ... off") dropped the letter of Canadian and Australian dollars: "C$15 Off" showed as "$15". Now "C$15" / "A$15". Amounts in pounds and euros show too.
+* Fix: "Ships to" left out the United States or Canada when the store's shipping page only excludes a part of the country (Hawaii, Alaska, Yukon ...), or says "we do not ship outside the United States". Stores read this way before are looked up again once after the update.
+* Measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
 
 = 2.25.0 =
 * Faster first screen on phones, nothing looks different (includes/speed.php).

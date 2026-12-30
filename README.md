@@ -24,6 +24,7 @@ https://raw.githubusercontent.com/bonglinh439-coder/DCENOVA-Coupons-Plugin/main/
 ## Phiên bản
 | Phiên bản | Ngày | Ghi chú |
 |---|---|---|
+| 2.25.1 | 30/12/2026 | Sửa 2 lỗi hiển thị: số to trên thẻ ưu đãi giữ đúng loại tiền ("C$15" thay vì "$15"; bảng và euro cũng hiện); dòng "Ships to" không còn bỏ sót Mỹ hoặc Canada khi hãng chỉ không giao một vùng (Hawaii, Yukon...). Phần đo giữ nguyên |
 | 2.25.0 | 29/12/2026 | Trang mở nhanh hơn trên điện thoại, hình thức giữ nguyên: thanh cookie hiện sớm hơn, phông chữ và ảnh nhẹ hơn (ảnh gốc giữ nguyên). Sửa logo Hume Health bị cắt ở khung Deal of the day. Phần đo và lựa chọn cookie giữ nguyên |
 | 2.24.3 | 29/12/2026 | Đầu trang hãng ghi rõ DCENOVA là web mã giảm giá độc lập, không phải cửa hàng của hãng, và có thể nhận hoa hồng. "Official partner code / offer" thành "Coupon code / Offer". Bỏ câu "We test every code". Chân trang chỉ ghi DCENOVA. "Sea-Gull Watch Official" hiện là "Sea-Gull Watch" (link và tên trong Sheet giữ nguyên). Phần đo giữ nguyên |
 | 2.24.2 | 28/12/2026 | Trên điện thoại, bảng xin phép cookie thấp lại (khoảng 1/4 màn hình, trước hơn nửa), không còn che nút sang hãng. Chỉ đổi kiểu hiển thị; câu chữ, nút chọn, cách ghi lựa chọn và phần đo giữ nguyên |

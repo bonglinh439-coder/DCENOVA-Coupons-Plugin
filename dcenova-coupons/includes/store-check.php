@@ -52,6 +52,16 @@ function dcn_store_checks_batch() {
 			'order'          => 'ASC',
 		)
 	);
+	if ( ! get_option( 'dcn_ship_part_fix' ) ) {
+		// 2.25.1, once: look again at stores where the old reading left out the United States or Canada.
+		foreach ( $ids as $id ) {
+			$old = (array) get_post_meta( $id, '_dcn_ship', true );
+			if ( array_intersect( array( 'us', 'ca' ), (array) ( $old['no'] ?? array() ) ) ) {
+				delete_post_meta( $id, '_dcn_ship_checked' );
+			}
+		}
+		update_option( 'dcn_ship_part_fix', 1, false );
+	}
 	$site = 0;
 	$ship = 0;
 	foreach ( $ids as $id ) {
@@ -282,7 +292,9 @@ function dcn_read_shipping_text( $text ) {
 		}
 		// "ships from China", "based in the UK", "made in Germany" say nothing about where it ships to.
 		$s   = preg_replace( '/\b(?:ships? from|shipped from|dispatched from|sent from|from our|from the|from|based in|located in|made in|warehouses? in|headquartered in|designed in)\s+(?:the\s+)?[a-z]+(?:\s+(?!to\b)[a-z]+){0,3}/', ' ', $s );
-		$neg = preg_match( '/\b(do not|don\'t|does not|cannot|can\'t|unable to|not able to|no longer)\b[^.]{0,30}\b(ship|deliver)/', $s );
+		$neg = preg_match( '/\b(do not|don\'t|does not|cannot|can\'t|unable to|not able to|no longer)\b[^.]{0,30}\b(ship|deliver)/', $s )
+			// 2.25.1: "Delivery is unavailable to ...", but not "Express / free shipping is not available to ...".
+			|| ( preg_match( '/\b(ship|deliver)\w*[^.]{0,20}\b(?:unavailable|not available)\b/', $s ) && ! preg_match( '/\b(free|express|expedited|overnight|next[- ]day|same[- ]day|two[- ]day|2[- ]day|weekend|saturday|cash on)\b/', $s ) );
 		if ( ! $neg && preg_match( '/\b(worldwide|internationally|globally|all over the world|to (?:most|all|every) countr|to over \d+ countries|to \d{2,3}\+? countries|international (?:shipping|orders|customers) (?:is|are) (?:available|welcome|accepted))/', $s ) ) {
 			$out['world'] = true;
 		}
@@ -301,8 +313,15 @@ function dcn_read_shipping_text( $text ) {
 		if ( ! $hit ) {
 			continue;
 		}
+		if ( $neg && preg_match( '/\boutside\s+(?:of\s+)?(?:the\s+)?(?:contiguous\s+|continental\s+)?(?:united|us|usa|u\.s|canada|uk|eu|european|australia)\b/', $s ) ) {
+			$neg  = false; // 2.25.1: "We do not ship outside the United States" means only the United States.
+			$only = true;
+		}
 		if ( $neg ) {
-			$out['no'] = array_merge( $out['no'], array_keys( $hit ) );
+			// 2.25.1: "In the United States we do not deliver to Hawaii or Alaska" leaves out a part of the country, not the country.
+			$part = array_intersect( array_keys( $hit ), dcn_part_of_country_left_out( $s ) );
+			$out['codes'] = array_merge( $out['codes'], $part );
+			$out['no']    = array_merge( $out['no'], array_diff( array_keys( $hit ), $part ) );
 		} else {
 			$out['codes'] = array_merge( $out['codes'], array_keys( $hit ) );
 			if ( $only ) {
@@ -314,6 +333,25 @@ function dcn_read_shipping_text( $text ) {
 	$out['no']    = array_values( array_diff( array_unique( $out['no'] ), $out['codes'] ) );
 	if ( $out['only'] ) {
 		$out['world'] = false; // "we only ship within the US" beats a general "international customers" line
+	}
+	return $out;
+}
+
+/**
+ * 2.25.1: countries of which a "we do not deliver to ..." sentence names only a part (Hawaii, Yukon, ...).
+ * The country itself must be named as the place that part is in ("in the United States", "Yukon (YT) in Canada").
+ * "We do not ship to Canada, Alaska or Hawaii" still leaves Canada out. @return string[]
+ */
+function dcn_part_of_country_left_out( $s ) {
+	$parts = array(
+		'us' => array( 'hawaii|alaska|guam|puerto rico|u\.?s\.? territories', 'united states(?: of america)?|usa|us|u\.s\.' ),
+		'ca' => array( 'yukon|nunavut|northwest territories|newfoundland|labrador', 'canada' ),
+	);
+	$out = array();
+	foreach ( $parts as $code => $p ) {
+		if ( preg_match( '/\b(?:' . $p[0] . ')\b/', $s ) && preg_match( '/\b(?:in|within)\s+(?:the\s+)?(?:' . $p[1] . ')(?![a-z])/', $s ) ) {
+			$out[] = $code;
+		}
 	}
 	return $out;
 }
