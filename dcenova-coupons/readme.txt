@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.25.1
+Stable tag: 2.25.2
 License: GPLv2 or later
 
 Stores, coupons and deals for DCENOVA.
@@ -29,6 +29,10 @@ Stores, coupons and deals for DCENOVA.
 On activation the blog category base is moved to /blog-category/ so store categories can use /category/.
 
 == Changelog ==
+
+= 2.25.2 =
+* Fix: "Ships to" named Canada for a store whose shipping page says "We are currently not shipping to Canada" (ENGWE). Lines such as "not currently able to ship to", "stopped shipping to" and "shipping to ... is suspended" are now read as "does not ship". A line about PO boxes does not rule out the country. Stores where only one source names Canada are looked up again once after the update.
+* Measuring (GTM/GA4, Data Layer), assets/ and seo.php unchanged.
 
 = 2.25.1 =
 * Fix: the big figure on an offer card (and "Up to ... off") dropped the letter of Canadian and Australian dollars: "C$15 Off" showed as "$15". Now "C$15" / "A$15". Amounts in pounds and euros show too.
