@@ -62,6 +62,16 @@ function dcn_store_checks_batch() {
 		}
 		update_option( 'dcn_ship_part_fix', 1, false );
 	}
+	if ( ! get_option( 'dcn_ship_not_now_fix' ) ) {
+		// 2.25.2, once: look again at stores where only one source names Canada (it may be a "not shipping to Canada" line).
+		foreach ( $ids as $id ) {
+			$old = (array) get_post_meta( $id, '_dcn_ship', true );
+			if ( in_array( 'ca', (array) ( $old['one'] ?? array() ), true ) ) {
+				delete_post_meta( $id, '_dcn_ship_checked' );
+			}
+		}
+		update_option( 'dcn_ship_not_now_fix', 1, false );
+	}
 	$site = 0;
 	$ship = 0;
 	foreach ( $ids as $id ) {
@@ -294,7 +304,11 @@ function dcn_read_shipping_text( $text ) {
 		$s   = preg_replace( '/\b(?:ships? from|shipped from|dispatched from|sent from|from our|from the|from|based in|located in|made in|warehouses? in|headquartered in|designed in)\s+(?:the\s+)?[a-z]+(?:\s+(?!to\b)[a-z]+){0,3}/', ' ', $s );
 		$neg = preg_match( '/\b(do not|don\'t|does not|cannot|can\'t|unable to|not able to|no longer)\b[^.]{0,30}\b(ship|deliver)/', $s )
 			// 2.25.1: "Delivery is unavailable to ...", but not "Express / free shipping is not available to ...".
-			|| ( preg_match( '/\b(ship|deliver)\w*[^.]{0,20}\b(?:unavailable|not available)\b/', $s ) && ! preg_match( '/\b(free|express|expedited|overnight|next[- ]day|same[- ]day|two[- ]day|2[- ]day|weekend|saturday|cash on)\b/', $s ) );
+			|| ( preg_match( '/\b(ship|deliver)\w*[^.]{0,20}\b(?:unavailable|not available)\b/', $s ) && ! preg_match( '/\b(free|express|expedited|overnight|next[- ]day|same[- ]day|two[- ]day|2[- ]day|weekend|saturday|cash on)\b/', $s ) )
+			// 2.25.2: "We are currently not shipping to Canada", "not currently able to ship to ...", "stopped shipping to ...", "Shipping to ... is suspended".
+			|| preg_match( '/(?:\bnot|n\'t|n\x{2019}t)\s+(?:(?:currently|presently|yet|temporarily|now)\s+)?(?:able to\s+)?(?:ship|deliver)(?:ping|ing)?\s+(?:(?:orders|products|items|anything)\s+)?to\b/u', $s )
+			|| preg_match( '/\b(?:stopped|paused|suspended|discontinued)\s+(?:all\s+)?(?:shipping|shipments|delivering|deliveries|delivery)\s+to\b/', $s )
+			|| preg_match( '/\b(?:shipping|shipments|deliveries|delivery)\s+to\b[^.]{0,40}\b(?:is|are)\s+(?:currently\s+|temporarily\s+)?(?:suspended|paused|on hold)\b/', $s );
 		if ( ! $neg && preg_match( '/\b(worldwide|internationally|globally|all over the world|to (?:most|all|every) countr|to over \d+ countries|to \d{2,3}\+? countries|international (?:shipping|orders|customers) (?:is|are) (?:available|welcome|accepted))/', $s ) ) {
 			$out['world'] = true;
 		}
@@ -344,8 +358,8 @@ function dcn_read_shipping_text( $text ) {
  */
 function dcn_part_of_country_left_out( $s ) {
 	$parts = array(
-		'us' => array( 'hawaii|alaska|guam|puerto rico|u\.?s\.? territories', 'united states(?: of america)?|usa|us|u\.s\.' ),
-		'ca' => array( 'yukon|nunavut|northwest territories|newfoundland|labrador', 'canada' ),
+		'us' => array( 'hawaii|alaska|guam|puerto rico|u\.?s\.? territories|p\.?o\.? box(?:es)?', 'united states(?: of america)?|usa|us|u\.s\.' ),
+		'ca' => array( 'yukon|nunavut|northwest territories|newfoundland|labrador|p\.?o\.? box(?:es)?', 'canada' ),
 	);
 	$out = array();
 	foreach ( $parts as $code => $p ) {
